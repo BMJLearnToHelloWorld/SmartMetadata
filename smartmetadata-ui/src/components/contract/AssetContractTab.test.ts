@@ -89,7 +89,13 @@ describe('AssetContractTab official wizard wiring', () => {
       fullyQualifiedName: 'dp.orders.contract',
     });
     const wrapper = mount(AssetContractTab, {
-      props: { entityId: 't1', entityType: 'table', entityName: 'orders', entityFqn: 'svc.db.schema.orders' },
+      props: {
+        entityId: 't1',
+        entityType: 'table',
+        entityName: 'orders',
+        entityFqn: 'svc.db.schema.orders',
+        tabActive: true,
+      },
       global: { plugins: [createPinia(), Antd, createTestI18n()] },
       attachTo: document.body,
     });
@@ -109,7 +115,7 @@ describe('AssetContractTab official wizard wiring', () => {
   it('shows the official empty-state add menu when there is no contract and Create is granted', async () => {
     getContractByEntityId.mockResolvedValue(null);
     const wrapper = mount(AssetContractTab, {
-      props: { entityId: 't1', entityType: 'table', entityName: 'orders' },
+      props: { entityId: 't1', entityType: 'table', entityName: 'orders', tabActive: true },
       global: { plugins: [createPinia(), Antd, createTestI18n()] },
       attachTo: document.body,
     });
