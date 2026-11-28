@@ -6,7 +6,8 @@
 import { ref, watch, type Ref } from 'vue';
 
 /**
- * Pin useTabSearchMemory.ts (ADR:2026-10-29): each tab remembers its latest
+ * Pin useTabSearchMemory.ts (ADR:2026-10-29-data-quality-tab-switches-restore-each-tabs-own-query-string):
+ * each tab remembers its latest
  * URL search so switching tabs restores filters instead of leaking them.
  */
 export function useTabSearchMemory<T extends string>(
