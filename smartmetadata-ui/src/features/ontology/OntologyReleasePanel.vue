@@ -21,7 +21,7 @@ import OntologyVersionEditor from './OntologyVersionEditor.vue';
 import OntologyReleaseHistory from './OntologyReleaseHistory.vue';
 import OntologyReleaseValidation from './OntologyReleaseValidation.vue';
 import OntologyReleaseReviewers from './OntologyReleaseReviewers.vue';
-import type { ReviewSettings } from './useOntologyPublication.types';
+import type { ReviewSettings, SettingsOutcome } from './useOntologyPublication.types';
 
 const props = defineProps<{
   canEdit: boolean;
@@ -97,11 +97,8 @@ async function onPublish(): Promise<void> {
   }
 }
 
-async function onSaveSettings(settings: ReviewSettings): Promise<void> {
-  const outcome = await publication.updateReviewSettings(settings);
-  if (outcome.kind !== 'saved') {
-    void message.warning(t('message.ontology-review-settings-unavailable'));
-  }
+async function onSaveSettings(settings: ReviewSettings): Promise<SettingsOutcome> {
+  return publication.updateReviewSettings(settings);
 }
 
 const selectedReleaseId = computed(() => publication.releaseId.value);
@@ -189,7 +186,11 @@ const showPublish = computed(
         :settings="currentStage.settings"
         :can-edit="currentStage.canEditSettings"
         :assignees="currentStage.assignees"
-        @save="onSaveSettings"
+        :excluded-ids="currentStage.excludedIds"
+        :excluded-names="currentStage.excludedNames"
+        :lock="currentStage.lock"
+        :on-change="onSaveSettings"
+        :on-refresh="publication.refresh"
       />
       <OntologyReleaseValidation :release-id="selectedReleaseId" />
       <OntologyReleaseHistory
