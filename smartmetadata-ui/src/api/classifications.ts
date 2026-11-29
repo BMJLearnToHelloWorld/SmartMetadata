@@ -7,14 +7,20 @@
  *
  *     http://www.apache.org/licenses/LICENSE-2.0
  */
-import { asBoolean, asNumber, asString, mapEntityRefs, parsePaged } from '@/api/json';
+import { asBoolean, asNumber, asRecord, asString, mapEntityRefs, parsePaged } from '@/api/json';
 import type { Paged } from '@/types/admin';
-import type { Classification, CreateClassificationRequest } from '@/types/governance';
+import type { Classification, CreateClassificationRequest, ProviderType } from '@/types/governance';
 import type { JsonPatchOp } from '@/admin/jsonPatch';
 import { getEncodedFqn } from '@/utils/fqnPaths';
 import { apiRequest } from './client';
+import { notifyCsvJobsRefresh } from './csvJobs';
 
-export const CLASSIFICATION_FIELDS = 'owners,reviewers,usageCount,termCount,domains';
+export const CLASSIFICATION_FIELDS = 'owners,reviewers,usageCount,termCount,domains,provider';
+
+function mapProvider(value: unknown): ProviderType | undefined {
+  const provider = asString(value);
+  return provider === 'system' || provider === 'user' ? provider : undefined;
+}
 
 export interface ListClassificationsQuery {
   limit?: number;
@@ -38,6 +44,7 @@ function mapClassification(raw: Record<string, unknown>): Classification | null 
     disabled: asBoolean(raw.disabled),
     owners: mapEntityRefs(raw.owners),
     domains: mapEntityRefs(raw.domains),
+    provider: mapProvider(raw.provider),
   };
 }
 
@@ -122,4 +129,23 @@ export async function patchClassification(id: string, patch: JsonPatchOp[]): Pro
     throw new Error('Patch classification succeeded but the response had no classification');
   }
   return mapped;
+}
+
+/**
+ * Official exportClassificationInCSVFormat (rest/tagAPI.ts):
+ * GET /v1/classifications/name/{fqn}/exportAsync — async CSV export of
+ * the classification's tags; the response carries the CSV job id, never
+ * a file. Same tray contract as exportGlossaryInCSVFormat.
+ */
+export interface ClassificationCsvExportJob {
+  jobId?: string;
+}
+
+export async function exportClassificationInCSVFormat(fqn: string): Promise<ClassificationCsvExportJob> {
+  const payload = await apiRequest<unknown>(
+    `/v1/classifications/name/${getEncodedFqn(fqn)}/exportAsync`,
+  );
+  notifyCsvJobsRefresh();
+  const jobId = asString(asRecord(payload)?.jobId);
+  return jobId ? { jobId } : {};
 }

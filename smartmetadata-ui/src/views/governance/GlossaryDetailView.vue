@@ -23,6 +23,10 @@ import { usePermissionStore } from '@/stores/permissions';
 import AssetActivityPanel from '@/features/crud/AssetActivityPanel.vue';
 import FormModal from '@/components/shared/FormModal.vue';
 import { createGlossary, deleteGlossary, exportGlossaryInCSVFormat, getGlossary, listGlossaries, patchGlossary, updateGlossary } from '@/api/glossaries';
+import { setFieldPatch } from '@/admin/jsonPatch';
+import GovernanceManageMenu, { type GovernanceManageMenuItem } from '@/components/governance/GovernanceManageMenu.vue';
+import ImportOntologyModal from '@/components/governance/ImportOntologyModal.vue';
+import RenameDisplayNameModal from '@/components/governance/RenameDisplayNameModal.vue';
 import { markCsvJobOwned } from '@/api/csvJobs';
 import { latestGovernanceVersionPath } from '@/api/governanceVersions';
 import { getGlossaryVersionPath } from '@/catalog/versionPaths';
@@ -147,7 +151,12 @@ const canEditCertification = computed(
 const canExportGlossary = computed(
   () => permissionStore.isAdminUser || glossaryPermissions.canEditAll.value,
 );
+const canRenameGlossary = computed(
+  () => permissionStore.isAdminUser || glossaryPermissions.canEditDisplayName.value,
+);
 const isExporting = ref(false);
+const isRenameOpen = ref(false);
+const isOntologyImportOpen = ref(false);
 
 /**
  * B2-G6 official handleGlossaryExportClick (pin GlossaryHeader): async
@@ -171,6 +180,84 @@ async function onExportGlossary(): Promise<void> {
     isExporting.value = false;
   }
 }
+
+function onImportGlossary(): void {
+  if (!glossary.value) {
+    return;
+  }
+  const fqn = glossary.value.fullyQualifiedName || glossary.value.name;
+  void router.push({ name: 'bulk-import', params: { entityType: 'glossary', fqn } });
+}
+
+async function onRenameGlossary(payload: { name: string; displayName: string }): Promise<void> {
+  if (!glossary.value) {
+    return;
+  }
+  const previous = glossary.value.displayName;
+  glossary.value = { ...glossary.value, displayName: payload.displayName };
+  try {
+    await patchGlossary(
+      glossary.value.id,
+      setFieldPatch('/displayName', previous, payload.displayName),
+    );
+  } catch (error) {
+    glossary.value = { ...glossary.value, displayName: previous };
+    message.error(error instanceof Error ? error.message : t('crud.loadFailed'));
+  }
+}
+
+const manageMenuItems = computed<GovernanceManageMenuItem[]>(() => {
+  if (!glossary.value) {
+    return [];
+  }
+  const items: GovernanceManageMenuItem[] = [];
+  if (canExportGlossary.value) {
+    items.push(
+      {
+        key: 'export-button',
+        id: 'export-button',
+        name: t('label.export'),
+        description: t('message.export-entity-help', { entity: t('label.glossary-term-lowercase-plural') }),
+        onClick: () => { void onExportGlossary(); },
+      },
+      {
+        key: 'import-button',
+        id: 'import-button',
+        name: t('label.import'),
+        description: t('message.import-entity-help', { entity: t('label.glossary-term-lowercase') }),
+        onClick: onImportGlossary,
+      },
+      {
+        key: 'import-ontology-button',
+        id: 'import-ontology-button',
+        name: t('label.import-ontology'),
+        description: t('message.import-ontology-help'),
+        onClick: () => { isOntologyImportOpen.value = true; },
+      },
+    );
+  }
+  if (canRenameGlossary.value) {
+    items.push({
+      key: 'rename-button',
+      id: 'rename-button',
+      name: t('label.rename'),
+      description: t('message.rename-entity', { entity: t('label.glossary') }),
+      onClick: () => { isRenameOpen.value = true; },
+    });
+  }
+  if (canDeleteGlossary.value) {
+    items.push({
+      key: 'delete-button',
+      id: 'delete-button',
+      name: t('label.delete'),
+      description: t('message.delete-entity-type-action-description', { entityType: t('label.glossary') }),
+      danger: true,
+      onClick: () => { void onDeleteGlossary(); },
+    });
+  }
+  return items;
+});
+
 watch(
   () => glossaryPermissions.error.value,
   (error) => {
@@ -902,9 +989,10 @@ onMounted(() => {
                 {{ t('governance.glossaries.addTerm') }}
               </Button>
               <Button data-testid="glossary-versions" @click="onOpenVersions">{{ t('governance.versions.openVersions') }}</Button>
-              <Button data-testid="export-glossary" :disabled="!glossary || !canExportGlossary || isExporting" @click="onExportGlossary">{{ t('label.export') }}</Button>
-              <Button data-testid="edit-glossary" :disabled="!glossary || !canEditGlossary" @click="openEdit">{{ t('crud.edit') }}</Button>
-              <Button danger data-testid="delete-glossary" :disabled="!glossary || !canDeleteGlossary" @click="onDeleteGlossary">{{ t('crud.delete') }}</Button>
+              <GovernanceManageMenu
+                :items="manageMenuItems"
+                :entity-label="t('label.glossary')"
+              />
             </Space>
           </div>
 
@@ -1306,6 +1394,19 @@ onMounted(() => {
       </Form.Item>
     </Form>
   </FormModal>
+  <RenameDisplayNameModal
+    v-if="glossary && isRenameOpen"
+    v-model:open="isRenameOpen"
+    :name="glossary.name"
+    :display-name="glossary.displayName"
+    @save="onRenameGlossary"
+  />
+  <ImportOntologyModal
+    v-if="isOntologyImportOpen"
+    v-model:open="isOntologyImportOpen"
+    :glossary-name="glossary?.fullyQualifiedName || glossary?.name || ''"
+    @success="() => { if (id) void loadDetail(id); }"
+  />
 </template>
 
 <style scoped>

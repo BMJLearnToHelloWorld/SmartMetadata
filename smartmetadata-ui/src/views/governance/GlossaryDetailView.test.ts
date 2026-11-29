@@ -990,9 +990,12 @@ describe('GlossaryDetailView CSV export (B2-G6)', () => {
 
   it('enables export with EditAll and starts the async export, claiming the job for the CSV tray', async () => {
     const wrapper = await mountWithOps([{ operation: 'EditAll', access: 'allow' }]);
-    const button = wrapper.find('[data-testid="export-glossary"]');
+    const manage = wrapper.find('[data-testid="manage-button"]');
+    expect(manage.exists()).toBe(true);
+    await manage.trigger('click');
+    await flushPromises();
+    const button = wrapper.find('[data-testid="export-button"]');
     expect(button.exists()).toBe(true);
-    expect((button.element as HTMLButtonElement).disabled).toBe(false);
     await button.trigger('click');
     await flushPromises();
     const urls = vi.mocked(fetch).mock.calls.map((call) => String(call[0]));
@@ -1001,11 +1004,14 @@ describe('GlossaryDetailView CSV export (B2-G6)', () => {
     wrapper.unmount();
   });
 
-  it('disables export without EditAll (pin importExportPermissions gate)', async () => {
+  it('hides export without EditAll (pin importExportPermissions gate)', async () => {
     const wrapper = await mountWithOps([{ operation: 'ViewBasic', access: 'allow' }]);
-    const button = wrapper.find('[data-testid="export-glossary"]');
-    expect(button.exists()).toBe(true);
-    expect((button.element as HTMLButtonElement).disabled).toBe(true);
+    const manage = wrapper.find('[data-testid="manage-button"]');
+    if (manage.exists()) {
+      await manage.trigger('click');
+      await flushPromises();
+    }
+    expect(wrapper.find('[data-testid="export-button"]').exists()).toBe(false);
     wrapper.unmount();
   });
 });

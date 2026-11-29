@@ -3,7 +3,7 @@
   Licensed under the Apache License, Version 2.0.
 -->
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { computed, defineAsyncComponent, onMounted, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { GLOSSARY_TERM_TAB_ALIASES, GlossaryTermTabs } from '@/composables/glossaryTabs';
 import { useOfficialGlossaryTab } from '@/composables/useOfficialGlossaryTab';
@@ -30,6 +30,10 @@ import { findCustomizedTabEntry, getDetailsTabWithNewLabel, useCustomPages } fro
 import { isUnconditionalMountTab, isWidgetLayoutTab } from '@/views/admin/persona/editors/customizePageData';
 import type { WidgetConfig } from '@/views/admin/persona/editors/customizeTypes';
 import { deleteGlossaryTerm, getGlossaryTerm, listGlossaryTerms, patchGlossaryTerm, updateGlossaryTerm } from '@/api/glossaryTerms';
+import { setFieldPatch } from '@/admin/jsonPatch';
+import GovernanceManageMenu, { type GovernanceManageMenuItem } from '@/components/governance/GovernanceManageMenu.vue';
+import EntityStyleModal from '@/components/governance/EntityStyleModal.vue';
+import RenameDisplayNameModal from '@/components/governance/RenameDisplayNameModal.vue';
 import { searchAssets } from '@/api/search';
 import { getGlossaryTermAssetsQueryFilter, getQueryFilterToExcludeTerm } from '@/catalog/glossaryTermAssets';
 import { listRelationshipTypes, type RelationshipType } from '@/api/relationshipTypes';
@@ -74,6 +78,10 @@ import type { DqDashboardChartFilters } from '@/quality/dashboard';
 import type { ActivityEvent, Conversation, CustomPropertyDef } from '@/types/collaboration';
 import type { EntityRef, SearchHit } from '@/types/api';
 import type { GlossaryTerm, TermReference } from '@/types/governance';
+
+const ChangeParentHierarchyModal = defineAsyncComponent(
+  () => import('@/components/governance/ChangeParentHierarchyModal.vue'),
+);
 
 const props = defineProps<{ id: string; embedded?: boolean }>();
 const router = useRouter();
@@ -122,6 +130,12 @@ const canEditTerm = computed(
     termPermissions.canEditDisplayName.value ||
     termPermissions.can('EditGlossaryTerms'),
 );
+const canRenameTerm = computed(
+  () => permissionStore.isAdminUser || termPermissions.canEditDisplayName.value,
+);
+const isRenameOpen = ref(false);
+const isStyleOpen = ref(false);
+const isChangeParentOpen = ref(false);
 const canDeleteTerm = computed(
   () =>
     term.value?.deleted !== true &&
@@ -722,6 +736,89 @@ onMounted(() => {
     })
     .catch(() => undefined);
 });
+
+async function onRenameTerm(payload: { name: string; displayName: string }): Promise<void> {
+  if (!term.value) {
+    return;
+  }
+  const previous = term.value.displayName;
+  term.value = { ...term.value, displayName: payload.displayName };
+  try {
+    await patchGlossaryTerm(term.value.id, setFieldPatch('/displayName', previous, payload.displayName));
+  } catch (error) {
+    term.value = { ...term.value, displayName: previous };
+    message.error(error instanceof Error ? error.message : t('crud.loadFailed'));
+  }
+}
+
+async function onSaveTermStyle(style: import('@/types/governance').EntityStyle): Promise<void> {
+  if (!term.value) {
+    return;
+  }
+  const previous = term.value.style;
+  term.value = { ...term.value, style };
+  try {
+    await patchGlossaryTerm(term.value.id, setFieldPatch('/style', previous, style));
+  } catch (error) {
+    term.value = { ...term.value, style: previous };
+    message.error(error instanceof Error ? error.message : t('crud.loadFailed'));
+  }
+}
+
+function onTermMoved(payload: { fullyQualifiedName?: string }): void {
+  const fqn = payload.fullyQualifiedName;
+  if (fqn) {
+    void router.push({ name: 'glossary-official', params: { fqn } });
+    return;
+  }
+  void load();
+}
+
+const manageMenuItems = computed<GovernanceManageMenuItem[]>(() => {
+  if (!term.value) {
+    return [];
+  }
+  const items: GovernanceManageMenuItem[] = [];
+  if (canRenameTerm.value) {
+    items.push({
+      key: 'rename-button',
+      id: 'rename-button',
+      name: t('label.rename'),
+      description: t('message.rename-entity', { entity: t('label.glossary-term') }),
+      onClick: () => { isRenameOpen.value = true; },
+    });
+  }
+  if (canEditAllTerm.value) {
+    items.push(
+      {
+        key: 'edit-style-button',
+        id: 'edit-style-button',
+        name: t('label.style'),
+        description: t('message.edit-entity-style-description', { entity: t('label.glossary-term') }),
+        onClick: () => { isStyleOpen.value = true; },
+      },
+      {
+        key: 'change-parent-button',
+        id: 'change-parent-button',
+        name: t('label.change-parent-entity', { entity: t('label.term') }),
+        description: t('message.modify-hierarchy-entity-description', { entity: t('label.term') }),
+        onClick: () => { isChangeParentOpen.value = true; },
+      },
+    );
+  }
+  if (canDeleteTerm.value) {
+    items.push({
+      key: 'delete-button',
+      id: 'delete-button',
+      name: t('label.delete'),
+      description: t('message.delete-entity-type-action-description', { entityType: t('label.glossary-term') }),
+      danger: true,
+      onClick: () => { void onDeleteTerm(); },
+    });
+  }
+  return items;
+});
+
 </script>
 
 <template>
@@ -756,7 +853,6 @@ onMounted(() => {
         {{ t('terms.back') }}
       </Button>
       <Button key="term-versions" data-testid="term-versions" :disabled="!term" @click="onOpenVersions">{{ t('governance.versions.openVersions') }}</Button>
-      <Button key="delete-term" danger data-testid="delete-term" :disabled="!term || !canDeleteTerm" @click="onDeleteTerm">{{ t('crud.delete') }}</Button>
       <Button
         key="term-add-assets"
         v-if="term && assetPermissions.Create && !assetsAddDisabledMessage"
@@ -766,9 +862,11 @@ onMounted(() => {
       >
         {{ t('label.add-entity', { entity: t('label.asset-plural') }) }}
       </Button>
-      <Button key="edit-term" type="primary" data-testid="edit-term" :disabled="!term || !canEditTerm" @click="openEdit">
-        {{ t('terms.edit') }}
-      </Button>
+      <GovernanceManageMenu
+        key="term-manage"
+        :items="manageMenuItems"
+        :entity-label="t('label.glossary-term')"
+      />
     </template>
     <template #overview>
       <GenericTab v-if="widgetLayoutFor('overview') !== null" :layout="widgetLayoutFor('overview') ?? []" page-type="GlossaryTerm">
@@ -1137,4 +1235,23 @@ onMounted(() => {
       </Form.Item>
     </Form>
   </FormModal>
+  <RenameDisplayNameModal
+    v-if="term && isRenameOpen"
+    v-model:open="isRenameOpen"
+    :name="term.name"
+    :display-name="term.displayName"
+    @save="onRenameTerm"
+  />
+  <EntityStyleModal
+    v-if="isStyleOpen"
+    v-model:open="isStyleOpen"
+    :style="term?.style"
+    @save="onSaveTermStyle"
+  />
+  <ChangeParentHierarchyModal
+    v-if="isChangeParentOpen"
+    v-model:open="isChangeParentOpen"
+    :term="term"
+    @moved="onTermMoved"
+  />
 </template>

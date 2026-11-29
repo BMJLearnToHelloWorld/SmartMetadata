@@ -81,6 +81,8 @@ export interface GlossaryTerm {
       nothing while its children page is still unloaded. */
   childrenCount?: number;
   usageCount?: number;
+  /** Official style (basic.json style): color + iconURL. */
+  style?: EntityStyle;
   /** Custom-property values (spec `glossaryTerm.json#/extension`, entityExtension). */
   extension?: Record<string, unknown>;
   /** Mappings to external vocabularies (spec entity/data/glossaryTerm.json). */
@@ -99,6 +101,9 @@ export interface CreateGlossaryTermRequest {
   mutuallyExclusive?: boolean;
 }
 
+/** Official ProviderType (generated entity/bot). */
+export type ProviderType = 'system' | 'user';
+
 export interface Classification {
   id: string;
   name: string;
@@ -110,6 +115,8 @@ export interface Classification {
   disabled?: boolean;
   owners: EntityRef[];
   domains?: EntityRef[];
+  /** Official Classification.provider; gates system enable/disable and import/export. */
+  provider?: ProviderType;
 }
 
 export interface CreateClassificationRequest {
@@ -143,6 +150,10 @@ export interface ClassificationTag {
   /** Domains the tag belongs to (spec `tag.json#/domains`); requested
       via TAG_FIELDS and mapped by `mapTag`. */
   domains: EntityRef[];
+  /** Official Tag.provider; system tags cannot be deleted from TagPage. */
+  provider?: ProviderType;
+  /** Official Tag.style (color + iconURL). */
+  style?: EntityStyle;
 }
 
 export interface CreateTagRequest {

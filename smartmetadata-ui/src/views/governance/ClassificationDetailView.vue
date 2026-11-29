@@ -9,7 +9,9 @@ import { useRouter } from 'vue-router';
 import {Button, Checkbox, Descriptions, Form, Input, Select, Switch, Tooltip, message} from 'ant-design-vue';
 import SmTable from '@/components/shared/SmTable.vue';
 import SmDrawer from '@/components/shared/SmDrawer.vue';
-import { deleteClassification, getClassification, patchClassification, updateClassification } from '@/api/classifications';
+import { deleteClassification, exportClassificationInCSVFormat, getClassification, patchClassification, updateClassification } from '@/api/classifications';
+import { markCsvJobOwned } from '@/api/csvJobs';
+import GovernanceManageMenu, { type GovernanceManageMenuItem } from '@/components/governance/GovernanceManageMenu.vue';
 import { latestGovernanceVersionPath } from '@/api/governanceVersions';
 import { getClassificationVersionPath } from '@/catalog/versionPaths';
 import { confirmDelete } from '@/features/crud/confirmDelete';
@@ -301,6 +303,122 @@ onMounted(() => {
   void checkTagPermission();
   void load();
 });
+
+const isExportingClassification = ref(false);
+const isTierClassification = computed(() => classification.value?.name === 'Tier');
+const isSystemClassification = computed(() => classification.value?.provider === 'system');
+const showDisableOption = computed(
+  () =>
+    Boolean(classification.value) &&
+    !isTierClassification.value &&
+    isSystemClassification.value &&
+    canEditClassification.value,
+);
+const showEditOption = computed(
+  () => Boolean(classification.value) && isEditable.value && canEditClassification.value,
+);
+const showExportOption = computed(
+  () =>
+    Boolean(classification.value) &&
+    !isSystemClassification.value &&
+    (permissionStore.isAdminUser ||
+      classificationPermissions.canViewAll.value ||
+      classificationPermissions.canEditAll.value),
+);
+const showImportOption = computed(
+  () =>
+    Boolean(classification.value) &&
+    isEditable.value &&
+    !isSystemClassification.value &&
+    (permissionStore.isAdminUser || classificationPermissions.canEditAll.value),
+);
+const canDeleteClassificationInMenu = computed(
+  () => Boolean(classification.value) && isEditable.value && canDeleteClassification.value,
+);
+
+async function onExportClassification(): Promise<void> {
+  if (isExportingClassification.value || !classification.value) {
+    return;
+  }
+  isExportingClassification.value = true;
+  try {
+    const fqn = classification.value.fullyQualifiedName || classification.value.name;
+    const job = await exportClassificationInCSVFormat(fqn);
+    if (job.jobId) {
+      markCsvJobOwned(job.jobId);
+    }
+  } catch (error) {
+    message.error(error instanceof Error ? error.message : t('crud.loadFailed'));
+  } finally {
+    isExportingClassification.value = false;
+  }
+}
+
+function onImportClassification(): void {
+  if (!classification.value) {
+    return;
+  }
+  const fqn = classification.value.fullyQualifiedName || classification.value.name;
+  void router.push({ name: 'bulk-import', params: { entityType: 'classification', fqn } });
+}
+
+const manageMenuItems = computed<GovernanceManageMenuItem[]>(() => {
+  if (!classification.value) {
+    return [];
+  }
+  const items: GovernanceManageMenuItem[] = [];
+  if (showEditOption.value) {
+    items.push({
+      key: 'edit-classification-button',
+      id: 'edit-classification',
+      name: t('label.edit'),
+      description: t('label.update-entity', { entity: t('label.classification') }),
+      onClick: openEdit,
+    });
+  }
+  if (showDisableOption.value) {
+    const disabled = classification.value.disabled === true;
+    items.push({
+      key: 'disable-button',
+      id: 'enable-disable',
+      name: disabled ? t('label.enable') : t('label.disable'),
+      description: disabled
+        ? t('message.enable-classification-description')
+        : t('message.disable-classification-description'),
+      onClick: () => { void onToggleDisabled(!disabled); },
+    });
+  }
+  if (showImportOption.value) {
+    items.push({
+      key: 'import-button',
+      id: 'import-button',
+      name: t('label.import'),
+      description: t('message.import-entity-help', { entity: t('label.tag-lowercase-plural') }),
+      onClick: onImportClassification,
+    });
+  }
+  if (showExportOption.value) {
+    items.push({
+      key: 'export-button',
+      id: 'export-button',
+      name: t('label.export'),
+      description: t('message.export-entity-help', { entity: t('label.tag-lowercase-plural') }),
+      onClick: () => { void onExportClassification(); },
+    });
+  }
+  if (canDeleteClassificationInMenu.value) {
+    items.push({
+      key: 'delete-button',
+      id: 'delete-button',
+      name: t('label.delete'),
+      description: t('message.delete-entity-type-action-description', { entityType: t('label.classification') }),
+      danger: true,
+      onClick: () => { void onDeleteClassification(); },
+    });
+  }
+  return items;
+});
+
 </script>
 
 <template>
@@ -317,27 +435,19 @@ onMounted(() => {
     v-model:active-tab="activeTab"
   >
     <template #actions>
-      <Button type="primary" :disabled="!isEditable || !canEditClassification" data-testid="edit-classification" @click="openEdit">
-        {{ t('crud.edit') }}
-      </Button>
-      <Button :disabled="!classification" data-testid="classification-versions" @click="onOpenVersions">{{ t('governance.versions.openVersions') }}</Button>
-      <Button danger :disabled="!classification || !isEditable || !canDeleteClassification" data-testid="delete-classification" @click="onDeleteClassification">{{ t('crud.delete') }}</Button>
       <Button :disabled="!classification || !isEditable || !canCreateTag" data-testid="create-tag" @click="createTagOpen = true">
         {{ t('governance.classifications.createTag') }}
       </Button>
+      <Button :disabled="!classification" data-testid="classification-versions" @click="onOpenVersions">{{ t('governance.versions.openVersions') }}</Button>
+      <GovernanceManageMenu
+        :items="manageMenuItems"
+        :entity-label="t('label.classification')"
+      />
     </template>
     <template #overview>
       <Descriptions v-if="classification" bordered :column="1" size="small">
         <Descriptions.Item :label="t('crud.name')">{{ classification.name }}</Descriptions.Item>
         <Descriptions.Item :label="t('crud.description')">{{ classification.description || '—' }}</Descriptions.Item>
-        <Descriptions.Item :label="t('crud.disabled')">
-          <Switch
-            :checked="classification.disabled === true"
-            :disabled="!classification || !canEditClassification"
-            data-testid="classification-disabled"
-            @change="(value: boolean | string | number) => onToggleDisabled(value === true)"
-          />
-        </Descriptions.Item>
         <Descriptions.Item :label="t('governance.classifications.exclusive')">
           {{ classification.mutuallyExclusive ? t('crud.yes') : t('crud.no') }}
         </Descriptions.Item>
