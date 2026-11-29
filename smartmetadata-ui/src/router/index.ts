@@ -87,7 +87,7 @@ const DataProductDetailView = () => import('@/views/governance/DataProductDetail
 const DataProductsListView = () => import('@/views/governance/DataProductsListView.vue');
 const DomainDetailView = () => import('@/views/governance/DomainDetailView.vue');
 const DomainsListView = () => import('@/views/governance/DomainsListView.vue');
-const GlossariesListView = () => import('@/views/governance/GlossariesListView.vue');
+const GlossaryPageView = () => import('@/views/governance/GlossaryPageView.vue');
 const MetricsListView = () => import('@/views/governance/MetricsListView.vue');
 const MetricDetailView = () => import('@/views/governance/MetricDetailView.vue');
 const GlossaryDetailView = () => import('@/views/governance/GlossaryDetailView.vue');
@@ -540,9 +540,10 @@ export const router = createRouter({
           component: AnnouncementFormView,
           meta: { guard: 'admin-only' },
         },
-        // G-07 (visual comparison): official GLOSSARY '/glossary'
-        // (GlossaryRouter at '/glossary/*').
-        { path: 'governance/glossaries', name: 'governance-glossaries', component: GlossariesListView, alias: 'glossary' },
+        // Official GlossaryPage at '/glossary' (GlossaryRouter). The
+        // leftover product table path redirects here.
+        { path: 'glossary', name: 'governance-glossaries', component: GlossaryPageView },
+        { path: 'governance/glossaries', redirect: { name: 'governance-glossaries' } },
         // Official ADD_GLOSSARY '/glossary/add' is retired; the add
         // flow is a drawer on the glossary page (GlossaryRouter.tsx).
         { path: 'glossary/add', redirect: { name: 'governance-glossaries' } },
@@ -673,28 +674,28 @@ export const router = createRouter({
         {
           path: 'glossary/:fqn',
           name: 'glossary-official',
-          component: OfficialFqnEntityView,
+          component: GlossaryPageView,
           props: true,
           meta: { officialFqnKind: 'glossary-or-term' },
         },
         {
           path: 'glossary/:fqn/action/:action',
           name: 'glossary-official-action',
-          component: OfficialFqnEntityView,
+          component: GlossaryPageView,
           props: true,
           meta: { officialFqnKind: 'glossary-or-term' },
         },
         {
           path: 'glossary/:fqn/:tab',
           name: 'glossary-official-tab',
-          component: OfficialFqnEntityView,
+          component: GlossaryPageView,
           props: true,
           meta: { officialFqnKind: 'glossary-or-term' },
         },
         {
           path: 'glossary/:fqn/:tab/:subTab',
           name: 'glossary-official-subtab',
-          component: OfficialFqnEntityView,
+          component: GlossaryPageView,
           props: true,
           meta: { officialFqnKind: 'glossary-or-term' },
         },

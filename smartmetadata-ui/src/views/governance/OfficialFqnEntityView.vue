@@ -27,6 +27,7 @@ import {
 const props = defineProps<{
   fqn: string;
   officialKind?: OfficialFqnKind;
+  embedded?: boolean;
 }>();
 
 const { t } = useI18n();
@@ -87,8 +88,8 @@ watch(
         </Button>
       </template>
     </Result>
-    <GlossaryDetailView v-else-if="resolved.kind === 'glossary'" :id="resolved.id" />
-    <GlossaryTermDetailView v-else-if="resolved.kind === 'term'" :id="resolved.id" />
+    <GlossaryDetailView v-else-if="resolved.kind === 'glossary'" :id="resolved.id" :embedded="embedded" />
+    <GlossaryTermDetailView v-else-if="resolved.kind === 'term'" :id="resolved.id" :embedded="embedded" />
     <ClassificationDetailView v-else-if="resolved.kind === 'classification'" :id="resolved.id" />
     <TagDetailView v-else-if="resolved.kind === 'tag'" :id="resolved.id" />
   </div>

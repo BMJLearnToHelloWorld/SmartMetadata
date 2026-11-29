@@ -32,11 +32,12 @@ describe('governanceTabs', () => {
     }
   });
 
-  it('keeps glossary terms, activity and relations wired (M-Next A3)', () => {
-    expect(supportedGovernanceTabs('glossary').map((tab) => tab.key).sort()).toEqual([
-      'activity',
-      'relations',
+  it('uses official glossary tab keys including review', () => {
+    expect(supportedGovernanceTabs('glossary').map((tab) => tab.key)).toEqual([
       'terms',
+      'review',
+      'relations_graph',
+      'activity_feed',
     ]);
     expect(residualGovernanceTabs('glossary')).toEqual([]);
   });

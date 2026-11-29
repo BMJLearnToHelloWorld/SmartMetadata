@@ -39,29 +39,26 @@ export type GovernanceEntity =
 export const GOVERNANCE_ENTITY_TABS: Record<GovernanceEntity, GovernanceTab[]> = {
   glossary: [
     { key: 'terms', labelKey: 'governance.glossaries.termsTab', supported: true },
+    { key: 'review', labelKey: 'governance.glossaries.reviewTab', supported: true },
     {
-      key: 'relations',
+      key: 'relations_graph',
       labelKey: 'governance.glossaries.relationsTab',
-      // M-Next A3: wired — read-only G6 canvas over the glossary's own
-      // terms (parentOf + typed relatedTerms edges, via listGlossaryTerms
-      // + /v1/glossaryTerms/byIds); see features/ontology/glossaryGraph.ts.
       supported: true,
     },
     {
-      key: 'activity',
+      key: 'activity_feed',
       labelKey: 'governance.glossaries.activityTab',
       supported: true,
     },
   ],
   glossaryTerm: [
-    { key: 'details', labelKey: 'terms.detailsTab', supported: true },
-    { key: 'assets', labelKey: 'terms.relatedEntities', supported: true },
-    {
-      key: 'approval',
-      labelKey: 'terms.approvalTab',
-      supported: false,
-      residualReason: 'No term approval endpoint exists in the product API layer.',
-    },
+    { key: 'overview', labelKey: 'asset.tabs.overview', supported: true },
+    { key: 'glossary_terms', labelKey: 'asset.tabs.glossaryTerms', supported: true },
+    { key: 'assets', labelKey: 'asset.tabs.assets', supported: true },
+    { key: 'activity_feed', labelKey: 'asset.tabs.activityFeed', supported: true },
+    { key: 'relations_graph', labelKey: 'asset.tabs.relationsGraph', supported: true },
+    { key: 'custom_properties', labelKey: 'asset.tabs.customProperties', supported: true },
+    { key: 'data_observability', labelKey: 'asset.tabs.dataObservability', supported: true },
   ],
   classification: [
     { key: 'tags', labelKey: 'governance.classifications.tagsTab', supported: true },

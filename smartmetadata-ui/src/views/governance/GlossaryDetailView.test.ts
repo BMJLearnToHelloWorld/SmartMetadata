@@ -544,6 +544,7 @@ describe('GlossaryDetailView persona tab customization (C-4)', () => {
     await wrapper.vm.$nextTick();
     expect(tabLabels(wrapper)).toEqual([
       'Terms (0)',
+      'Review',
       'Relations Graph',
       'Activity Feeds & Tasks (0)',
     ]);

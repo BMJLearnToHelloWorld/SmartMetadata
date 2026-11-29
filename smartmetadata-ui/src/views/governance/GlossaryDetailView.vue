@@ -28,7 +28,7 @@ import { latestGovernanceVersionPath } from '@/api/governanceVersions';
 import { getGlossaryVersionPath } from '@/catalog/versionPaths';
 import { listEntityActivity } from '@/api/activity';
 import { listConversations } from '@/api/conversations';
-import { listTasks } from '@/api/tasks';
+import { getTaskCounts, listTasks } from '@/api/tasks';
 import { toEntityLink } from '@/quality/entityLink';
 import type { ActivityEvent, CollaborationTask, Conversation } from '@/types/collaboration';
 import { confirmDelete } from '@/features/crud/confirmDelete';
@@ -37,6 +37,8 @@ import { fetchGlossaryGraphData } from '@/features/ontology/glossaryGraph';
 import type { OntologyGraphData } from '@/features/ontology/ontologyGraph';
 import OntologyGraphCanvas from '@/features/ontology/OntologyGraphCanvas.vue';
 import { governanceTabsFor } from '@/catalog/governanceTabs';
+import { GLOSSARY_TAB_ALIASES, GlossaryTabs } from '@/composables/glossaryTabs';
+import { useOfficialGlossaryTab } from '@/composables/useOfficialGlossaryTab';
 import { DetailWidgetKeys } from '@/catalog/detailWidgetDispatch';
 import GenericTab from '@/components/customize/GenericTab.vue';
 import { resolveWidgetLayout, isLargeWidget } from '@/composables/customizeWidgetLayout';
@@ -57,7 +59,7 @@ import { loadGovernanceCatalog, type GovernanceCatalog } from '@/governance/cata
 import type { EntityRef, TagRef } from '@/types/api';
 import type { Glossary, GlossaryTerm } from '@/types/governance';
 
-const props = defineProps<{ id?: string }>();
+const props = defineProps<{ id?: string; embedded?: boolean }>();
 const { t } = useI18n();
 const router = useRouter();
 
@@ -70,7 +72,17 @@ const residualNotes = ref<string[]>([]);
 const glossaries = ref<Glossary[]>([]);
 const glossary = ref<Glossary | null>(null);
 const terms = ref<GlossaryTerm[]>([]);
-const activeTab = ref('terms');
+const { activeTab } = useOfficialGlossaryTab(GlossaryTabs.TERMS, GLOSSARY_TAB_ALIASES);
+
+function isActivityTab(key: string): boolean {
+  return key === GlossaryTabs.ACTIVITY_FEED || key === 'activity';
+}
+function isRelationsTab(key: string): boolean {
+  return key === GlossaryTabs.RELATIONS_GRAPH || key === 'relations';
+}
+function isReviewTab(key: string): boolean {
+  return key === GlossaryTabs.REVIEW;
+}
 
 /**
  * D-4: the composable fetches the glossary's permissions by FQN and
@@ -181,6 +193,35 @@ const activityTasks = ref<CollaborationTask[]>([]);
 const activityError = ref('');
 const activityLoadedFor = ref('');
 const activityLoading = ref(false);
+const reviewTasks = ref<CollaborationTask[]>([]);
+const reviewCount = ref(0);
+const reviewError = ref('');
+const reviewLoadedFor = ref('');
+const reviewLoading = ref(false);
+
+async function loadReview(): Promise<void> {
+  const current = glossary.value;
+  const fqn = current?.fullyQualifiedName || current?.name;
+  if (!fqn || reviewLoadedFor.value === current?.id || reviewLoading.value) {
+    return;
+  }
+  reviewLoading.value = true;
+  reviewError.value = '';
+  try {
+    const aboutEntity = toEntityLink('glossary', fqn);
+    const [taskPage, counts] = await Promise.all([
+      listTasks({ aboutEntity, limit: 20 }).catch(() => ({ data: [] as CollaborationTask[] })),
+      getTaskCounts({ aboutEntity }).catch(() => ({ open: 0 })),
+    ]);
+    reviewTasks.value = taskPage.data;
+    reviewCount.value = counts.open ?? taskPage.data.length;
+    reviewLoadedFor.value = current?.id ?? '';
+  } catch (error) {
+    reviewError.value = error instanceof Error ? error.message : t('crud.loadFailed');
+  } finally {
+    reviewLoading.value = false;
+  }
+}
 
 async function loadActivity(): Promise<void> {
   const current = glossary.value;
@@ -212,10 +253,13 @@ async function loadActivity(): Promise<void> {
 }
 
 watch(activeTab, (tab) => {
-  if (tab === 'activity') {
+  if (isActivityTab(tab)) {
     void loadActivity();
   }
-  if (tab === 'relations') {
+  if (isReviewTab(tab)) {
+    void loadReview();
+  }
+  if (isRelationsTab(tab)) {
     void loadRelations();
   }
 });
@@ -308,9 +352,11 @@ const glossaryTabs = computed(() =>
       label:
         tab.key === 'terms'
           ? termCountLabel.value
-          : tab.key === 'activity'
+          : isActivityTab(tab.key)
             ? t(tab.labelKey, { count: activityCount.value })
-            : t(tab.labelKey),
+            : isReviewTab(tab.key)
+              ? t(tab.labelKey, { count: reviewCount.value })
+              : t(tab.labelKey),
     })),
     customizedPage.value?.tabs,
   ),
@@ -445,10 +491,13 @@ async function loadDetail(id: string): Promise<void> {
         detailError.value = error instanceof Error ? error.message : t('crud.loadFailed');
       }
     }
-    if (activeTab.value === 'activity') {
+    if (isActivityTab(activeTab.value) || isReviewTab(activeTab.value)) {
       await loadActivity();
     }
-    if (activeTab.value === 'relations') {
+    if (isReviewTab(activeTab.value)) {
+      await loadReview();
+    }
+    if (isRelationsTab(activeTab.value)) {
       await loadRelations();
     }
   } catch (error) {
@@ -768,8 +817,8 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="glossary" data-testid="glossary-workspace">
-    <aside class="glossary__pane glossary__pane--list" data-testid="glossary-list-pane">
+  <div class="glossary" :class="{ 'glossary--embedded': embedded }" data-testid="glossary-workspace">
+    <aside v-if="!embedded" class="glossary__pane glossary__pane--list" data-testid="glossary-list-pane">
       <div class="glossary__list-head">
         <Typography.Text strong>{{ t('nav.glossary') }}</Typography.Text>
         <Button
@@ -966,7 +1015,7 @@ onMounted(() => {
                 </template>
               </GenericTab>
               <template v-else>
-              <template v-if="tab.key === 'relations'">
+              <template v-if="isRelationsTab(tab.key)">
                 <Spin :spinning="relationsLoading" data-testid="glossary-relations-loading">
                   <Alert v-if="relationsError" type="error" show-icon :message="relationsError" />
                   <OntologyGraphCanvas
@@ -981,7 +1030,34 @@ onMounted(() => {
                   />
                 </Spin>
               </template>
-              <template v-else-if="tab.key === 'activity'">
+              <template v-else-if="isReviewTab(tab.key)">
+                <Spin :spinning="reviewLoading" data-testid="glossary-review-loading">
+                  <Alert v-if="reviewError" type="error" show-icon :message="reviewError" />
+                  <Table
+                    row-key="id"
+                    data-testid="glossary-review-tasks"
+                    :columns="[
+                      { title: t('crud.name'), dataIndex: 'displayName', key: 'name' },
+                      { title: t('governance.glossaries.taskType'), dataIndex: 'type', key: 'type' },
+                      { title: t('governance.glossaries.taskStatus'), dataIndex: 'status', key: 'status' },
+                    ]"
+                    :data-source="
+                      reviewTasks.map((task) => ({
+                        ...task,
+                        displayName: task.displayName || task.name || task.id,
+                      }))
+                    "
+                    :pagination="false"
+                    size="small"
+                  />
+                  <Empty
+                    v-if="!reviewLoading && !reviewTasks.length"
+                    :description="t('governance.glossaries.tasksEmpty')"
+                    data-testid="glossary-review-empty"
+                  />
+                </Spin>
+              </template>
+              <template v-else-if="isActivityTab(tab.key)">
                 <Spin :spinning="activityLoading" data-testid="glossary-activity-loading">
                   <Alert v-if="activityError" type="error" show-icon :message="activityError" />
                   <AssetActivityPanel
@@ -1239,6 +1315,9 @@ onMounted(() => {
   gap: 12px;
   align-items: stretch;
   min-height: calc(100vh - 120px);
+}
+.glossary--embedded {
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 280px);
 }
 .glossary__pane {
   border: 1px solid var(--sm-border-secondary);

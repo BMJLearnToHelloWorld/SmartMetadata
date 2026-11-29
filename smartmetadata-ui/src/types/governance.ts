@@ -33,6 +33,10 @@ export interface CreateGlossaryRequest {
   description: string;
   displayName?: string;
   mutuallyExclusive?: boolean;
+  reviewers?: import('@/types/api').EntityRef[];
+  owners?: import('@/types/api').EntityRef[];
+  tags?: import('@/types/api').TagRef[];
+  domains?: string[];
 }
 
 /**

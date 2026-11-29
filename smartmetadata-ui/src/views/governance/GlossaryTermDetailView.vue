@@ -5,6 +5,8 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { GLOSSARY_TERM_TAB_ALIASES, GlossaryTermTabs } from '@/composables/glossaryTabs';
+import { useOfficialGlossaryTab } from '@/composables/useOfficialGlossaryTab';
 import { useRouter } from 'vue-router';
 import { Button, Form, Input, Select, Tag, message } from 'ant-design-vue';
 import SmRichTextEditor from '@/components/shared/SmRichTextEditor.vue';
@@ -73,7 +75,7 @@ import type { ActivityEvent, Conversation, CustomPropertyDef } from '@/types/col
 import type { EntityRef, SearchHit } from '@/types/api';
 import type { GlossaryTerm, TermReference } from '@/types/governance';
 
-const props = defineProps<{ id: string }>();
+const props = defineProps<{ id: string; embedded?: boolean }>();
 const router = useRouter();
 const { t } = useI18n();
 const permissionStore = usePermissionStore();
@@ -82,7 +84,7 @@ const errorMessage = ref('');
 const term = ref<GlossaryTerm | null>(null);
 const siblings = ref<GlossaryTerm[]>([]);
 const relationTypes = ref<RelationshipType[]>([]);
-const activeTab = ref('overview');
+const { activeTab } = useOfficialGlossaryTab(GlossaryTermTabs.OVERVIEW, GLOSSARY_TERM_TAB_ALIASES);
 const activity = ref<ActivityEvent[]>([]);
 const conversations = ref<Conversation[]>([]);
 const collaborationError = ref('');
