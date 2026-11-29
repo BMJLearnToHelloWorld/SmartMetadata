@@ -96,8 +96,8 @@ describe('settings-space highlight rule (DESIGN §6.6)', () => {
       'settings-notification-alert',
       'announcements',
       'announcement-duplicate',
-      'workflows',
-      'workflow-detail',
+      'settings-governance-workflow-definitions',
+      'settings-governance-workflow-definition',
       'insights-online-users',
     ];
     for (const name of names) {
@@ -186,7 +186,6 @@ describe('nav IA', () => {
       'governance-metrics',
       'column-bulk-ops',
       'workflows',
-      'sparql-playground',
     ]);
     expect(sectionItems('context-center')).toEqual([
       'context-center-overview',

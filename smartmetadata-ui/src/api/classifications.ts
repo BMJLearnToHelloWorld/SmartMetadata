@@ -11,6 +11,7 @@ import { asBoolean, asNumber, asString, mapEntityRefs, parsePaged } from '@/api/
 import type { Paged } from '@/types/admin';
 import type { Classification, CreateClassificationRequest } from '@/types/governance';
 import type { JsonPatchOp } from '@/admin/jsonPatch';
+import { getEncodedFqn } from '@/utils/fqnPaths';
 import { apiRequest } from './client';
 
 export const CLASSIFICATION_FIELDS = 'owners,reviewers,usageCount,termCount';
@@ -54,6 +55,19 @@ export function listClassifications(
 export async function getClassification(id: string): Promise<Classification> {
   const raw = await apiRequest<Record<string, unknown>>(
     `/v1/classifications/${encodeURIComponent(id)}`,
+    { query: { fields: CLASSIFICATION_FIELDS } },
+  );
+  const mapped = mapClassification(raw);
+  if (!mapped) {
+    throw new Error('Classification response was missing id and name');
+  }
+  return mapped;
+}
+
+/** Official getClassificationByName (rest/tagAPI.ts): GET /classifications/name/{fqn}. */
+export async function getClassificationByName(name: string): Promise<Classification> {
+  const raw = await apiRequest<Record<string, unknown>>(
+    `/v1/classifications/name/${getEncodedFqn(name)}`,
     { query: { fields: CLASSIFICATION_FIELDS } },
   );
   const mapped = mapClassification(raw);

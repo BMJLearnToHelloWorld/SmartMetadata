@@ -143,6 +143,7 @@ const OntologyExplorerView = () => import('@/views/governance/OntologyExplorerVi
 const OntologyStudioView = () => import('@/views/governance/OntologyStudioView.vue');
 const GovernanceVersionView = () => import('@/views/governance/GovernanceVersionView.vue');
 const GlossaryVersion = () => import('@/views/glossary/GlossaryVersion.vue');
+const OfficialFqnEntityView = () => import('@/views/governance/OfficialFqnEntityView.vue');
 const WorkflowsView = () => import('@/views/governance/WorkflowsView.vue');
 const WorkflowDetailView = () => import('@/views/governance/WorkflowDetailView.vue');
 const AppInstallView = () => import('@/views/marketplace/AppInstallView.vue');
@@ -542,6 +543,9 @@ export const router = createRouter({
         // G-07 (visual comparison): official GLOSSARY '/glossary'
         // (GlossaryRouter at '/glossary/*').
         { path: 'governance/glossaries', name: 'governance-glossaries', component: GlossariesListView, alias: 'glossary' },
+        // Official ADD_GLOSSARY '/glossary/add' is retired; the add
+        // flow is a drawer on the glossary page (GlossaryRouter.tsx).
+        { path: 'glossary/add', redirect: { name: 'governance-glossaries' } },
         {
           path: 'governance/glossaries/:id',
           name: 'governance-glossary',
@@ -663,6 +667,65 @@ export const router = createRouter({
             version: route.params.version as string,
           }),
         },
+        // Official glossary / classification / tag FQN pages
+        // (GlossaryRouter, ClassificationRouter, TagPage). Version
+        // routes above stay more specific and keep winning.
+        {
+          path: 'glossary/:fqn',
+          name: 'glossary-official',
+          component: OfficialFqnEntityView,
+          props: true,
+          meta: { officialFqnKind: 'glossary-or-term' },
+        },
+        {
+          path: 'glossary/:fqn/action/:action',
+          name: 'glossary-official-action',
+          component: OfficialFqnEntityView,
+          props: true,
+          meta: { officialFqnKind: 'glossary-or-term' },
+        },
+        {
+          path: 'glossary/:fqn/:tab',
+          name: 'glossary-official-tab',
+          component: OfficialFqnEntityView,
+          props: true,
+          meta: { officialFqnKind: 'glossary-or-term' },
+        },
+        {
+          path: 'glossary/:fqn/:tab/:subTab',
+          name: 'glossary-official-subtab',
+          component: OfficialFqnEntityView,
+          props: true,
+          meta: { officialFqnKind: 'glossary-or-term' },
+        },
+        {
+          path: 'tags/:fqn',
+          name: 'classification-official',
+          component: OfficialFqnEntityView,
+          props: true,
+          meta: { officialFqnKind: 'classification' },
+        },
+        {
+          path: 'tag/:fqn',
+          name: 'tag-official',
+          component: OfficialFqnEntityView,
+          props: true,
+          meta: { officialFqnKind: 'tag' },
+        },
+        {
+          path: 'tag/:fqn/:tab',
+          name: 'tag-official-tab',
+          component: OfficialFqnEntityView,
+          props: true,
+          meta: { officialFqnKind: 'tag' },
+        },
+        {
+          path: 'tag/:fqn/:tab/:subTab',
+          name: 'tag-official-subtab',
+          component: OfficialFqnEntityView,
+          props: true,
+          meta: { officialFqnKind: 'tag' },
+        },
         // G-06 (visual comparison): official DATA_PRODUCT
         // '/dataProduct' (camelCase; DataProductListPage). The
         // '/data-products/products' path does not exist officially.
@@ -684,6 +747,7 @@ export const router = createRouter({
           name: 'governance-metric',
           component: MetricDetailView,
           props: true,
+          alias: 'metric/:fqn',
         },
         // P2 B1: the five context-center shells are real pages now; the
         // the former residual entries are real pages now.
@@ -792,18 +856,40 @@ export const router = createRouter({
           meta: { titleKey: 'ontology.edit.studioTitle' },
         },
         {
-          path: 'settings/governance/workflow-definitions',
+          path: 'workflows',
           name: 'workflows',
           component: WorkflowsView,
           meta: { guard: 'admin-only' },
         },
-        // D-5: the detail route drops the :tab segment; the view
-        // keeps activeTab as a local ref, so tab clicks never
-        // navigate. (S-ROUTES §9's "view still reads :tab" note is
-        // stale: the view reads only route.params.fqn.)
+        // Official WORKFLOWS_WITH_FQN_TAB, default tab 'workflow'
+        // (WorkflowRouterUtils.getWorkflowDefinitionDetailPath).
+        {
+          path: 'workflows/:fqn',
+          redirect: (to) => ({
+            name: 'workflow-detail',
+            params: { fqn: to.params.fqn, tab: 'workflow' },
+            query: to.query,
+            hash: to.hash,
+          }),
+        },
+        {
+          path: 'workflows/:fqn/:tab',
+          name: 'workflow-detail',
+          component: WorkflowDetailView,
+          props: true,
+          meta: { guard: 'admin-only' },
+        },
+        // Official Settings > Governance > Workflows alternate entry
+        // (SettingsRouter still serves the same pages).
+        {
+          path: 'settings/governance/workflow-definitions',
+          name: 'settings-governance-workflow-definitions',
+          component: WorkflowsView,
+          meta: { guard: 'admin-only' },
+        },
         {
           path: 'settings/governance/workflow-definitions/:fqn',
-          name: 'workflow-detail',
+          name: 'settings-governance-workflow-definition',
           component: WorkflowDetailView,
           props: true,
           meta: { guard: 'admin-only' },

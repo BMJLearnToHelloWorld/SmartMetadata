@@ -10,6 +10,7 @@
 import { asBoolean, asNumber, asRecord, asString, mapEntityRefs, parsePaged } from '@/api/json';
 import type { Paged } from '@/types/admin';
 import type { CreateGlossaryRequest, Glossary } from '@/types/governance';
+import { getEncodedFqn } from '@/utils/fqnPaths';
 import { apiRequest } from './client';
 import { notifyCsvJobsRefresh } from './csvJobs';
 import { mapTags } from './entities';
@@ -57,6 +58,19 @@ export async function getGlossary(id: string): Promise<Glossary> {
   const raw = await apiRequest<Record<string, unknown>>(`/v1/glossaries/${encodeURIComponent(id)}`, {
     query: { fields: GLOSSARY_FIELDS },
   });
+  const mapped = mapGlossary(raw);
+  if (!mapped) {
+    throw new Error('Glossary response was missing id and name');
+  }
+  return mapped;
+}
+
+/** Official getGlossariesByName (rest/glossaryAPI.ts): GET /glossaries/name/{fqn}. */
+export async function getGlossaryByFqn(fqn: string): Promise<Glossary> {
+  const raw = await apiRequest<Record<string, unknown>>(
+    `/v1/glossaries/name/${getEncodedFqn(fqn)}`,
+    { query: { fields: GLOSSARY_FIELDS } },
+  );
   const mapped = mapGlossary(raw);
   if (!mapped) {
     throw new Error('Glossary response was missing id and name');

@@ -167,8 +167,9 @@ describe('settings route-pattern manifest (§4.5)', () => {
     ['/settings/preferences/glossary', 'settings-preferences-glossary'],
     ['/settings/preferences/timeFormat', 'settings-preferences-time-format'],
     ['/settings/customProperties/table', 'admin-settings-custom-property-type'],
-    ['/settings/governance/workflow-definitions', 'workflows'],
-    ['/settings/governance/workflow-definitions/w1', 'workflow-detail'],
+    ['/workflows', 'workflows'],
+    ['/settings/governance/workflow-definitions', 'settings-governance-workflow-definitions'],
+    ['/settings/governance/workflow-definitions/w1', 'settings-governance-workflow-definition'],
     ['/settings/governance/intake-forms', 'admin-settings-governance-intake-forms'],
     ['/settings/governance/task-forms', 'admin-settings-governance-task-forms'],
     [
@@ -256,12 +257,44 @@ describe('settings route-pattern manifest (§4.5)', () => {
     });
   });
 
-  it('drops the :tab segment from the workflow detail pattern (D-5)', () => {
+  it('registers official /workflows and /workflows/:fqn/:tab (WorkflowRouterUtils)', () => {
     const record = router.getRoutes().find((route) => route.name === 'workflow-detail');
-    expect(record?.path).toBe('/settings/governance/workflow-definitions/:fqn');
+    expect(record?.path).toBe('/workflows/:fqn/:tab');
+    expect(router.resolve('/workflows').name).toBe('workflows');
+    expect(router.resolve('/workflows/w1/workflow').name).toBe('workflow-detail');
+    expect(router.resolve('/workflows/w1/workflow').params).toMatchObject({
+      fqn: 'w1',
+      tab: 'workflow',
+    });
+    // /workflows/:fqn is a nameless redirect onto the official tab path;
+    // resolve() does not follow it (see redirectCases below).
+    expect(
+      router.getRoutes().some((route) => route.path === '/workflows/:fqn' && route.redirect),
+    ).toBe(true);
+    expect(router.resolve('/settings/governance/workflow-definitions').name).toBe(
+      'settings-governance-workflow-definitions',
+    );
+    expect(router.resolve('/settings/governance/workflow-definitions/w1').name).toBe(
+      'settings-governance-workflow-definition',
+    );
     expect(router.resolve('/settings/governance/workflow-definitions/w1/workflow').name).toBe(
       'not-found',
     );
+  });
+
+  it('registers official glossary, tag, classification, and metric FQN URLs', () => {
+    expect(router.resolve('/glossary').name).toBe('governance-glossaries');
+    expect(router.resolve('/glossary/Business').name).toBe('glossary-official');
+    expect(router.resolve('/glossary/Business.Customer').name).toBe('glossary-official');
+    expect(router.resolve('/glossary/Business/glossary_terms').name).toBe('glossary-official-tab');
+    expect(router.resolve('/glossary/Business/action/import').name).toBe('glossary-official-action');
+    expect(router.resolve('/tags').name).toBe('governance-classifications');
+    expect(router.resolve('/tags/PII').name).toBe('classification-official');
+    expect(router.resolve('/tag/PII.Sensitive').name).toBe('tag-official');
+    expect(router.resolve('/tag/PII.Sensitive/overview').name).toBe('tag-official-tab');
+    expect(router.resolve('/metrics').name).toBe('governance-metrics');
+    expect(router.resolve('/metric/revenue').name).toBe('governance-metric');
+    expect(router.resolve('/metric/revenue').params).toMatchObject({ fqn: 'revenue' });
   });
 
   it('resolves staged-retained records at their original URLs', () => {
@@ -342,8 +375,6 @@ describe('settings route-pattern manifest (§4.5)', () => {
       '/announcements/duplicate/a1',
       '/govern/workflows',
       '/govern/workflows/w1/workflow',
-      '/workflows',
-      '/workflows/w1/workflow',
       '/ingestion/pipelines',
       '/insights/online-users',
       '/forbidden',
@@ -472,6 +503,8 @@ describe('guard declaration table (§10.2)', () => {
       'admin-settings-custom-property-type',
       'workflows',
       'workflow-detail',
+      'settings-governance-workflow-definitions',
+      'settings-governance-workflow-definition',
       'admin-settings-governance-intake-forms',
       'admin-settings-governance-task-forms',
       'admin-settings-governance-glossary-term-relations',
@@ -584,6 +617,8 @@ describe('settings sections faces', () => {
     ['/governance/glossaries/g1/versions/1.0', 'glossary-version', { id: 'g1', version: '1.0' }],
     ['/governance/terms/t1/versions/0.3', 'glossary-term-version', { id: 't1', version: '0.3' }],
     ['/governance/terms/t1/versions/0.3/overview', 'glossary-term-version-tab', { id: 't1', version: '0.3', tab: 'overview' }],
+    ['/glossary/add', 'governance-glossaries', {}],
+    ['/workflows/w1', 'workflow-detail', { fqn: 'w1', tab: 'workflow' }],
   ];
   it.each(redirectCases)('redirects %s to %s', (path, name, params) => {
     const resolved = resolveRedirect(path);
@@ -592,14 +627,11 @@ describe('settings sections faces', () => {
   });
 
   it('sends the deleted redirect shapes to the catch-all', () => {
-    // The govern/workflows/:fqn/:tab and workflows/:fqn/:tab redirect
-    // records were deleted deliberately in the merge, and the bare
-    // /announcements shapes never gained redirect records (their
-    // canonical records live under /settings/notifications/...): all
-    // four paths must 404 via the catch-all, not redirect.
+    // Official go-forward /workflows/:fqn/:tab is restored. The
+    // product-invented /govern/workflows shape and bare /announcements
+    // URLs still 404 (announcements live under /settings/notifications/).
     for (const path of [
       '/govern/workflows/w1/whatever',
-      '/workflows/w1/whatever',
       '/announcements',
       '/announcements/duplicate/42',
     ]) {
@@ -641,9 +673,8 @@ describe('settings sections faces', () => {
     // 08 admin-app :fqn.
     ['/settings/apps/a1', 'admin-app', { fqn: 'a1' }],
     // 06 workflow detail without :tab (shell B-5); legacy shapes redirect.
-    ['/settings/governance/workflow-definitions/w1', 'workflow-detail', { fqn: 'w1' }],
-    // Same canonical record, distinct fqn so the case title stays unique.
-    ['/settings/governance/workflow-definitions/w2', 'workflow-detail', { fqn: 'w2' }],
+    ['/workflows/w1/workflow', 'workflow-detail', { fqn: 'w1', tab: 'workflow' }],
+    ['/settings/governance/workflow-definitions/w2', 'settings-governance-workflow-definition', { fqn: 'w2' }],
     // 07 notifications table (pin constants.ts:318-334).
     // Settings notification list/detail are a separate official face from
     // observability alerts.
