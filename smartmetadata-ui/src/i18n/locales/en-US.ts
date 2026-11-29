@@ -7735,10 +7735,6 @@ const enUS = {
         dataModelFilterPattern: {
           description: 'Regex exclude or include data models that matches the pattern.',
         },
-        includeCustomProperties: {
-          description: 'Optional configuration to toggle the ingestion of source-specific custom properties (e.g. the app views, last run status, run time and refresh time of Hex projects) onto the dashboard extension. The custom property definitions are shared by every dashboard in OpenMetadata, so this is disabled by default.',
-          label: 'Include Custom Properties',
-        },
         includeDataModels: {
           description: 'Optional configuration to toggle the ingestion of data models.',
           label: 'Include Data Models',

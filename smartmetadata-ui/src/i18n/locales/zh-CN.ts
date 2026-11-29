@@ -7627,10 +7627,6 @@ const zhCN = {
         dataModelFilterPattern: {
           description: '用于排除或包含与该模式匹配的数据模型的正则表达式。',
         },
-        includeCustomProperties: {
-          description: '可选配置，用于切换将源特定的自定义属性（例如 Hex 项目的应用视图、上次运行状态、运行时间和刷新时间）摄取到仪表板扩展。自定义属性定义由 OpenMetadata 中的每个仪表板共享，因此默认禁用。',
-          label: '包含自定义属性',
-        },
         includeDataModels: {
           description: '可选配置，用于切换数据模型摄取。',
           label: '包含数据模型',
