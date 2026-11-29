@@ -65,8 +65,8 @@ function onSelect(id: string): void {
 <style scoped>
 .ontology-studio-header {
   flex-shrink: 0;
-  border-bottom: 1px solid var(--sm-color-border, rgba(0, 0, 0, 0.08));
-  background: var(--sm-color-surface, #fff);
+  border-bottom: 1px solid var(--sm-border-secondary);
+  background: var(--sm-bg-container);
 }
 .ontology-studio-header__row {
   display: flex;
@@ -94,7 +94,7 @@ function onSelect(id: string): void {
   gap: 4px;
 }
 .ontology-studio-header__tab {
-  border: 1px solid var(--sm-color-border, rgba(0, 0, 0, 0.15));
+  border: 1px solid var(--sm-border-color);
   background: transparent;
   border-radius: 6px;
   padding: 4px 10px;
@@ -102,9 +102,9 @@ function onSelect(id: string): void {
   font-size: 13px;
 }
 .ontology-studio-header__tab.is-active {
-  background: var(--sm-color-primary, #005587);
-  border-color: var(--sm-color-primary, #005587);
-  color: #fff;
+  background: var(--sm-color-primary);
+  border-color: var(--sm-color-primary);
+  color: var(--sm-text-on-primary);
 }
 .ontology-studio-header__spacer {
   flex: 1 1 auto;

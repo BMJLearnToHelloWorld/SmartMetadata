@@ -164,7 +164,7 @@ function onSuggestedTagsChange(newTags: TaskTagLabel[]): void {
 }
 .task-payload-schema-fields__help {
   margin: 0;
-  color: var(--sm-text-secondary, #8c8c8c);
+  color: var(--sm-text-secondary);
   font-size: 12px;
 }
 </style>

@@ -47,9 +47,9 @@ defineProps<{
 }
 .tags-diff-view__removed {
   text-decoration: line-through;
-  color: var(--ant-color-error, #cf1322);
+  color: var(--sm-color-error);
 }
 .tags-diff-view__added {
-  color: var(--ant-color-success, #389e0d);
+  color: var(--sm-color-success);
 }
 </style>

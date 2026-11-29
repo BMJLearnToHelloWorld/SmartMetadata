@@ -120,8 +120,8 @@ watch(selectedKey, async () => {
 .glossary-left-panel__item:hover,
 .glossary-left-panel__item--active {
   background: var(--sm-color-primary-bg);
-  box-shadow: inset 3px 0 0 var(--sm-color-primary, #005587);
-  color: var(--sm-color-primary, #005587);
+  box-shadow: inset 3px 0 0 var(--sm-color-primary);
+  color: var(--sm-color-primary);
 }
 .glossary-left-panel__label {
   overflow: hidden;

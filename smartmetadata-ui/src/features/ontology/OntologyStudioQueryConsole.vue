@@ -383,13 +383,13 @@ defineExpose({ handleNewQuery });
 .ontology-studio-query-console {
   display: flex;
   min-height: 480px;
-  border: 1px solid var(--sm-color-border, rgba(0, 0, 0, 0.08));
-  background: #fff;
+  border: 1px solid var(--sm-border-secondary);
+  background: var(--sm-bg-container);
 }
 .ontology-query-rail {
   width: 260px;
   flex-shrink: 0;
-  border-right: 1px solid var(--sm-color-border, rgba(0, 0, 0, 0.08));
+  border-right: 1px solid var(--sm-border-secondary);
   padding: 0 0 16px;
   overflow: auto;
 }
@@ -401,7 +401,7 @@ defineExpose({ handleNewQuery });
   gap: 8px;
   min-height: 48px;
   padding: 0 12px;
-  border-bottom: 1px solid var(--sm-color-border, rgba(0, 0, 0, 0.08));
+  border-bottom: 1px solid var(--sm-border-secondary);
 }
 .ontology-query-rail section {
   padding: 12px;
@@ -424,7 +424,7 @@ defineExpose({ handleNewQuery });
 .ontology-query-editor {
   height: 200px;
   border: 0;
-  border-bottom: 1px solid var(--sm-color-border, rgba(0, 0, 0, 0.08));
+  border-bottom: 1px solid var(--sm-border-secondary);
   resize: vertical;
   font-family: monospace;
   font-size: 13px;

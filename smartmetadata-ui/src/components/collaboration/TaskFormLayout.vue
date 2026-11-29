@@ -114,7 +114,7 @@ const breadcrumbs = computed<SmBreadcrumbItem[]>(() => [
   margin-top: 16px;
 }
 .task-form-layout__preview-type {
-  color: var(--sm-text-secondary, #8c8c8c);
+  color: var(--sm-text-secondary);
   font-size: 12px;
   text-transform: uppercase;
 }
@@ -125,7 +125,7 @@ const breadcrumbs = computed<SmBreadcrumbItem[]>(() => [
 }
 .task-form-layout__preview-desc {
   margin: 8px 0 0;
-  color: var(--sm-text-secondary, #8c8c8c);
+  color: var(--sm-text-secondary);
 }
 .task-form-layout__preview-tags {
   display: flex;

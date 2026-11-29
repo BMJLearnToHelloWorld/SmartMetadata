@@ -100,10 +100,10 @@ onUnmounted(() => {
   z-index: 20;
   min-width: 280px;
   padding: 4px;
-  background: var(--sm-surface, #fff);
-  border: 1px solid var(--sm-border, #e5e5e5);
+  background: var(--sm-bg-container);
+  border: 1px solid var(--sm-border-secondary);
   border-radius: 8px;
-  box-shadow: var(--sm-widget-shadow, 0 4px 16px rgba(0, 0, 0, 0.12));
+  box-shadow: var(--sm-shadow-overlay);
 }
 .governance-manage-menu__item {
   display: flex;
@@ -118,17 +118,17 @@ onUnmounted(() => {
   border-radius: 6px;
 }
 .governance-manage-menu__item:hover {
-  background: var(--sm-surface-hover, #f5f7fa);
+  background: var(--sm-row-hover-bg);
 }
 .governance-manage-menu__item--danger .governance-manage-menu__name {
-  color: var(--sm-danger, #cf1322);
+  color: var(--sm-color-error);
 }
 .governance-manage-menu__name {
   font-weight: 600;
-  color: var(--sm-text, #1f1f1f);
+  color: var(--sm-text-primary);
 }
 .governance-manage-menu__description {
   font-size: 12px;
-  color: var(--sm-text-secondary, #8c8c8c);
+  color: var(--sm-text-secondary);
 }
 </style>

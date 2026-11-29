@@ -187,7 +187,7 @@ async function runGenerated(): Promise<void> {
   padding: 12px;
   font-family: monospace;
   font-size: 12px;
-  background: var(--sm-color-surface, #fafafa);
+  background: var(--sm-content-bg);
   overflow: auto;
 }
 </style>

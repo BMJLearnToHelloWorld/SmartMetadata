@@ -126,8 +126,8 @@ watch(selectedKey, async () => {
 .tags-left-panel__item:hover,
 .tags-left-panel__item--active {
   background: var(--sm-color-primary-bg);
-  box-shadow: inset 3px 0 0 var(--sm-color-primary, #005587);
-  color: var(--sm-color-primary, #005587);
+  box-shadow: inset 3px 0 0 var(--sm-color-primary);
+  color: var(--sm-color-primary);
 }
 .tags-left-panel__label {
   overflow: hidden;
@@ -146,7 +146,7 @@ watch(selectedKey, async () => {
   min-height: 18px;
   padding: 0 6px;
   border-radius: 999px;
-  background: var(--sm-fill-tertiary, #f0f0f0);
+  background: var(--sm-trigger-bg);
   color: var(--sm-text-secondary);
   font-size: 12px;
   line-height: 18px;
