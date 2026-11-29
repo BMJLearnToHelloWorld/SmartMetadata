@@ -44,11 +44,11 @@ vi.mock('@/api/ontologyEdit', () => ({
   getOntologyState,
   getOntologyReleaseReview,
   getOntologyReleaseValidation,
-  patchOntology,
 }));
 
 vi.mock('@/api/ontology', () => ({
   getOntology,
+  patchOntology,
 }));
 
 vi.mock('@/api/ontologyRelease', () => ({

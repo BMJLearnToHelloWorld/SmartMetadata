@@ -748,8 +748,8 @@ export async function patchOntology(id: string, patch: JsonPatchOperation[]): Pr
     `${ONTOLOGIES_PATH}/${encodeURIComponent(id)}`,
     {
       method: 'PATCH',
-      body: patch,
-      headers: { 'Content-Type': 'application/json-patch+json' },
+      json: patch,
+      contentType: 'application/json-patch+json',
     },
   );
   const mapped = mapOntology(asRecord(raw) ?? {});

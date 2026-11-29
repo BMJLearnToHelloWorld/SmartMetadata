@@ -13,9 +13,9 @@ import { getEntityFeedLink } from '@/utils/entityLink';
 import { ontologyReviewTaskPath } from '@/features/ontology/ontologyNativeImport.utils';
 import { useRouter } from 'vue-router';
 import { ApiError } from '@/api/client';
-import { activateOntologyRelease, getOntologyState, getOntologyReleaseReview, patchOntology } from '@/api/ontologyEdit';
+import { activateOntologyRelease, getOntologyState, getOntologyReleaseReview } from '@/api/ontologyEdit';
 import { captureOntologyRelease } from '@/api/ontologyEdit';
-import { getOntology } from '@/api/ontology';
+import { getOntology, patchOntology } from '@/api/ontology';
 import {
   getOntologyRelease,
   getOntologyWorkingDiff,

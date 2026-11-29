@@ -12,6 +12,7 @@ import { persistSession } from '@/auth/token';
 import {
   createOntology,
   getOntology,
+  patchOntology,
   getOntologyByName,
   getOntologyConcept,
   getOntologyConceptBindings,
@@ -125,6 +126,27 @@ describe('ontology API', () => {
       namespace: 'https://example.com/sales#',
     });
     expect(created.id).toBe('o1');
+  });
+
+  it('patches an ontology with JSON Patch at PATCH /v1/ontologies/{id}', async () => {
+    const patch = [
+      { op: 'test' as const, path: '/version', value: 0.1 },
+      { op: 'add' as const, path: '/reviewers', value: [] },
+      { op: 'add' as const, path: '/approvalRule', value: 'AnyReviewer' },
+    ];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+        expect(init?.method).toBe('PATCH');
+        expect(JSON.parse(String(init?.body))).toEqual(patch);
+        const headers = init?.headers as Record<string, string> | undefined;
+        expect(headers?.['Content-Type']).toBe('application/json-patch+json');
+        return jsonResponse({ id: 'o1', name: 'sales-ontology', version: 0.2 });
+      }),
+    );
+    const updated = await patchOntology('ont/id', patch);
+    expect(updated.id).toBe('o1');
+    expect(lastFetch().url).toContain('/api/v1/ontologies/ont%2Fid');
   });
 
   it('lists concepts filtered by ontology fqn with the studio fields', async () => {
