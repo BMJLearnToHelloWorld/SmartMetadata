@@ -224,8 +224,24 @@ describe('OntologyExplorerView', () => {
     expect(detail.text()).toContain('Sales Ontology');
     expect(detail.text()).toContain('https://example.com/sales');
     expect(detail.text()).toContain('alice');
-    expect(wrapper.find('[data-testid="ontology-concepts"]').text()).toContain('Customer');
-    expect(wrapper.find('[data-testid="ontology-properties"]').text()).toContain('hasOrder');
+    expect(wrapper.find('[data-testid="ontology-concepts"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="ontology-properties"]').exists()).toBe(false);
+    wrapper.unmount();
+
+    const editWrapper = await mountAt('/governance/ontology?ontology=o1', () =>
+      stubFetch(undefined, { glossary: [{ operation: 'EditAll', access: 'allow' }] }),
+    );
+    await editWrapper.find('[data-testid="mode-tab-edit"]').trigger('click');
+    await flushPromises();
+    await editWrapper.get('[data-testid="submode-tab-definitions"]').trigger('click');
+    await flushPromises();
+    expect(editWrapper.get('[data-testid="ontology-definition-list-concept"]').text()).toContain('Customer');
+    const propertyTab = editWrapper.findAll('[role="tab"]').find((item) => item.text() === 'Properties');
+    expect(propertyTab).toBeTruthy();
+    await propertyTab!.trigger('click');
+    await flushPromises();
+    expect(editWrapper.get('[data-testid="ontology-definition-list-property"]').text()).toContain('hasOrder');
+    editWrapper.unmount();
   });
 
   it('shows the empty state when the catalog is empty', { timeout: 15000 }, async () => {
@@ -304,133 +320,26 @@ describe('OntologyExplorerView', () => {
     });
   });
 
-  it('opens concept detail with hierarchy and bindings, and shows axioms, releases and packs', { timeout: 15000 }, async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-        const url = String(input);
-        if (init?.method === 'POST') {
-          return jsonResponse({});
-        }
-        if (url.includes('/v1/ontologyConcepts/c1/bindings')) {
-          return jsonResponse({
-            assets: [
-              {
-                assetType: 'table',
-                assetId: 't1',
-                asset: { id: 't1', name: 'orders', type: 'table', fullyQualifiedName: 'svc.db.orders' },
-                columns: [{ propertyId: 'p1', columnPath: 'orders.id', state: 'resolved' }],
-              },
-            ],
-          });
-        }
-        if (url.includes('/v1/ontologyConcepts/c1')) {
-          return jsonResponse({
-            id: 'c1',
-            name: 'Customer',
-            displayName: 'Customer',
-            description: 'A buyer',
-            synonyms: ['Buyer'],
-            superClasses: [{ id: 'c0', name: 'Party', type: 'ontologyConcept' }],
-            subClasses: [{ id: 'c2', name: 'VIPCustomer', type: 'ontologyConcept' }],
-            owners: [],
-          });
-        }
-        if (url.includes('/v1/ontologyConcepts/c0')) {
-          return jsonResponse({ id: 'c0', name: 'Party', displayName: 'Party', owners: [] });
-        }
-        if (url.includes('/v1/ontologyConcepts')) {
-          return jsonResponse({
-            data: [
-              { id: 'c1', name: 'Customer', displayName: 'Customer', conceptType: 'Class' },
-              { id: 'c2', name: 'Order', displayName: 'Order', conceptType: 'Class' },
-            ],
-            paging: { total: 2 },
-          });
-        }
-        if (url.includes('/v1/ontologyProperties')) {
-          return jsonResponse({
-            data: [{ id: 'p1', name: 'hasOrder', kind: 'ObjectProperty', domain: 'Customer', range: 'Order' }],
-            paging: { total: 1 },
-          });
-        }
-        if (url.includes('/v1/ontologyAxioms')) {
-          return jsonResponse({
-            data: [{ id: 'ax1', name: 'CustomerSubClassOfParty', axiomType: 'SubClassOf' }],
-            paging: { total: 1 },
-          });
-        }
-        if (url.includes('/v1/ontologyReleases')) {
-          return jsonResponse({
-            data: [{ id: 'r1', name: 'sales-1.0', semanticVersion: '1.0.0', memberCount: 12 }],
-            paging: { total: 1 },
-          });
-        }
-        if (url.includes('/v1/ontologyPacks')) {
-          return jsonResponse({
-            packs: [{ name: 'fibo', standard: 'FIBO', modules: [{ name: 'core', conceptCount: 10 }] }],
-            installations: [],
-          });
-        }
-        if (url.includes('/v1/ontologies/')) {
-          return jsonResponse({
-            id: 'o1',
-            name: 'sales-ontology',
-            displayName: 'Sales Ontology',
-            fullyQualifiedName: 'sales-ontology',
-            iri: 'https://example.com/sales',
-            namespace: 'https://example.com/sales#',
-            owners: [],
-            reviewers: [],
-          });
-        }
-        if (url.includes('/v1/ontologies')) {
-          return jsonResponse({
-            data: [{ id: 'o1', name: 'sales-ontology', displayName: 'Sales Ontology' }],
-            paging: { total: 1 },
-          });
-        }
-        return new Response('not found', { status: 404 });
-      }),
+  it('keeps official definition lists on the edit definitions surface and off the view surface', { timeout: 15000 }, async () => {
+    const wrapper = await mountAt('/governance/ontology?ontology=o1', () =>
+      stubFetch(undefined, { glossary: [{ operation: 'EditAll', access: 'allow' }] }),
     );
-    const { pinia, router } = mountPage();
-    await router.push('/governance/ontology?ontology=o1');
-    await router.isReady();
-    const wrapper = mount(OntologyExplorerView, {
-      global: { plugins: [pinia, router, Antd, createTestI18n()] },
-    });
+    expect(wrapper.find('[data-testid="ontology-releases"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="ontology-concepts"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="ontology-properties"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="ontology-axioms"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="ontology-packs"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="ontology-concept-detail"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="ontology-publication-trigger"]').exists()).toBe(true);
+    await wrapper.find('[data-testid="mode-tab-edit"]').trigger('click');
     await flushPromises();
-    expect(wrapper.find('[data-testid="ontology-axioms"]').text()).toContain('CustomerSubClassOfParty');
-    expect(wrapper.find('[data-testid="ontology-releases"]').text()).toContain('1.0.0');
-    expect(wrapper.find('[data-testid="ontology-packs"]').text()).toContain('fibo');
-    // Concept search filters the loaded rows client-side.
-    await wrapper.find('[data-testid="ontology-concepts-search"]').setValue('cust');
+    await wrapper.get('[data-testid="submode-tab-definitions"]').trigger('click');
     await flushPromises();
-    const conceptsCard = wrapper.find('[data-testid="ontology-concepts"]');
-    expect(conceptsCard.text()).toContain('Customer');
-    expect(conceptsCard.text()).not.toContain('Order');
-    await wrapper.find('[data-testid="ontology-concepts-search"]').setValue('');
-    await flushPromises();
-    // Clicking a concept name opens the detail card with hierarchy + bindings.
-    const conceptLinks = wrapper.findAll('[data-testid="ontology-concepts"] a');
-    const customerLink = conceptLinks.find((link) => link.text() === 'Customer');
-    expect(customerLink).toBeDefined();
-    await customerLink?.trigger('click');
-    await flushPromises();
-    const detail = wrapper.find('[data-testid="ontology-concept-detail"]');
-    expect(detail.exists()).toBe(true);
-    expect(detail.text()).toContain('Buyer');
-    expect(detail.text()).toContain('Party');
-    expect(detail.text()).toContain('VIPCustomer');
-    expect(detail.text()).toContain('orders');
-    // Hierarchy navigation follows the super-class link to its own detail.
-    const partyLink = detail.findAll('a').find((link) => link.text() === 'Party');
-    expect(partyLink).toBeDefined();
-    await partyLink?.trigger('click');
-    await flushPromises();
-    expect(wrapper.find('[data-testid="ontology-concept-detail"]').text()).toContain('Party');
+    expect(wrapper.get('[data-testid="ontology-studio-workspace"]').exists()).toBe(true);
+    expect(wrapper.get('[data-testid="ontology-definition-list-concept"]').text()).toContain('Customer');
     wrapper.unmount();
   });
+
 
   it('defaults to the all-ontologies aggregate graph with a stats label', { timeout: 15000 }, async () => {
     const wrapper = await mountAt('/governance/ontology', () => stubFetch());
@@ -448,15 +357,13 @@ describe('OntologyExplorerView', () => {
 
   it('shares selection between the graph and tree surfaces', { timeout: 15000 }, async () => {
     const wrapper = await mountAt('/governance/ontology', () => stubFetch());
-    const radios = wrapper.findAll('[data-testid="ontology-surface"] input[type="radio"]');
-    expect(radios).toHaveLength(2);
-    await radios[1]!.setValue(true);
+    await wrapper.get('[data-testid="submode-tab-tree"]').trigger('click');
     await flushPromises();
     expect(wrapper.find('[data-testid="ontology-tree-view"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="ontology-graph-canvas"]').exists()).toBe(false);
     await wrapper.find('[data-testid="ontology-tree-term-c1"]').trigger('click');
     await flushPromises();
-    await radios[0]!.setValue(true);
+    await wrapper.get('[data-testid="submode-tab-graph"]').trigger('click');
     await flushPromises();
     await flushPromises();
     expect(wrapper.find('[data-testid="ontology-graph-selected"]').exists()).toBe(true);
@@ -545,14 +452,24 @@ describe('OntologyExplorerView', () => {
     expect(wrapper.find('[data-testid="ontology-visual-query-builder"]').exists()).toBe(true);
   });
 
-  it('embeds leftover edit surfaces in the official shell when the edit tab is opened', { timeout: 15000 }, async () => {
+  it('opens official edit graph and definition surfaces from the Studio sub-bar', { timeout: 15000 }, async () => {
     const wrapper = await mountAt('/governance/ontology?ontology=o1', () =>
       stubFetch(undefined, { glossary: [{ operation: 'EditAll', access: 'allow' }] }),
     );
     await wrapper.find('[data-testid="mode-tab-edit"]').trigger('click');
     await flushPromises();
-    expect(wrapper.find('[data-testid="ontology-studio"]').exists()).toBe(true);
-    expect(wrapper.find('[data-testid="ontology-studio-view-surface"]').isVisible()).toBe(false);
+    expect(wrapper.get('[data-testid="ontology-studio-subbar"]').text()).toContain('Author');
+    expect(wrapper.get('[data-testid="submode-tab-graph"]').exists()).toBe(true);
+    expect(wrapper.get('[data-testid="submode-tab-definitions"]').exists()).toBe(true);
+    expect(wrapper.get('[data-testid="ontology-studio-view-surface"]').isVisible()).toBe(true);
+    expect(wrapper.find('[data-testid="ontology-studio"]').exists()).toBe(false);
+    await wrapper.get('[data-testid="submode-tab-definitions"]').trigger('click');
+    await flushPromises();
+    expect(wrapper.get('[data-testid="ontology-studio-workspace"]').exists()).toBe(true);
+    expect(wrapper.get('[data-testid="ontology-definition-list-concept"]').text()).toContain('Customer');
+    expect(wrapper.get('[data-testid="ontology-studio-view-surface"]').isVisible()).toBe(false);
+    expect(wrapper.find('[data-testid="ontology-studio"]').exists()).toBe(false);
+    wrapper.unmount();
   });
 
   it('adds the official AI tab only when rdf status reports aiEnabled in glossary scope', { timeout: 15000 }, async () => {
@@ -641,7 +558,8 @@ describe('OntologyExplorerView', () => {
     await flushPromises();
     expect(wrapper.find('[data-testid="ontology-capacity"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="ontology-detail"]').exists()).toBe(true);
-    expect(wrapper.find('[data-testid="ontology-concepts"]').text()).toContain('Customer');
+    expect(wrapper.find('[data-testid="ontology-detail"]').text()).toContain('Sales Ontology');
+    expect(wrapper.find('[data-testid="ontology-concepts"]').exists()).toBe(false);
   });
 
   // Stage 2: glossary-scope fetch stub with a glossary, terms, the

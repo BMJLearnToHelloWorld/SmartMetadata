@@ -8,6 +8,7 @@
  *     http://www.apache.org/licenses/LICENSE-2.0
  */
 import { asBoolean, asNumber, asRecord, asString, mapEntityRefs, parsePaged } from '@/api/json';
+import type { JsonPatchOperation } from '@/types/ontologyEdit';
 import type { Paged } from '@/types/admin';
 import type {
   CreateOntologyRequest,
@@ -714,4 +715,21 @@ export async function explainOntologyInference(
     inferred: asBoolean(raw.inferred) ?? undefined,
     explanations,
   };
+}
+
+/** Official patchOntology: PATCH /v1/ontologies/{id} (JSON Patch). */
+export async function patchOntology(id: string, patch: JsonPatchOperation[]): Promise<Ontology> {
+  const raw = await apiRequest<unknown>(
+    `${ONTOLOGIES_PATH}/${encodeURIComponent(id)}`,
+    {
+      method: 'PATCH',
+      body: patch,
+      headers: { 'Content-Type': 'application/json-patch+json' },
+    },
+  );
+  const mapped = mapOntology(asRecord(raw) ?? {});
+  if (!mapped) {
+    throw new Error('Ontology patch response was missing a usable entity');
+  }
+  return mapped;
 }

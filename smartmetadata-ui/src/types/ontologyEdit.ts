@@ -262,6 +262,12 @@ export interface CreateOntologyConceptRequest {
   abstract?: boolean;
   deprecated?: boolean;
   owners?: { id: string; type: string }[];
+  conceptMappings?: Array<{
+    conceptIri: string;
+    mappingType: string;
+    schemeIri?: string;
+    source?: string;
+  }>;
 }
 
 export interface CreateOntologyPropertyRequest {

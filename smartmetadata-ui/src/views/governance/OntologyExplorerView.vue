@@ -21,19 +21,24 @@ import {
 import { useAuthStore } from '@/stores/auth';
 import OntologyStudioQueryConsole from '@/features/ontology/OntologyStudioQueryConsole.vue';
 import OntologyVisualQueryBuilder from '@/features/ontology/OntologyVisualQueryBuilder.vue';
-import OntologyStudioView from '@/views/governance/OntologyStudioView.vue';
-import ReviewTasksPanel from '@/features/ontology/ReviewTasksPanel.vue';
 import OntologyMemoryReviewPanel from '@/features/ontology/OntologyMemoryReviewPanel.vue';
 import { computeChangeSetPermissions, type MemoryReviewPermissions } from '@/features/ontology/ontologyMemoryReview';
 import OntologyAiAssistant from '@/features/ontology/OntologyAiAssistant.vue';
 import { useOntologyAiCapability } from '@/composables/useOntologyAiCapability';
 import {
   computeModeTabs,
+  getSubModeCaption,
+  getSubModeConfiguration,
   linkedDraftId,
   readPendingStudioMode,
+  resolveEditSurfaceChange,
+  resolveViewSurfaceChange,
   studioModeFor,
+  type EditSurface,
   type StudioMode,
 } from '@/features/ontology/studioModes';
+import OntologyStudioSubBar from '@/features/ontology/OntologyStudioSubBar.vue';
+import OntologyStudioWorkspace from '@/features/ontology/OntologyStudioWorkspace.vue';
 import SmTable from '@/components/shared/SmTable.vue';
 import {
   createOntology,
@@ -191,6 +196,7 @@ const glossaries = ref<Glossary[]>([]);
 const scope = ref<OntologyBrowserScope>({ kind: 'allOntologies' });
 const scopeKey = computed(() => scopeKeyOf(scope.value));
 const surface = ref<'graph' | 'tree'>('graph');
+const editSurface = ref<EditSurface>('graph');
 const searchQuery = ref('');
 const graphData = ref<OntologyGraphData | null>(null);
 const selectedNodeId = ref<string | null>(null);
@@ -304,6 +310,44 @@ const queryConsoleKey = ref(0);
 const pendingQuery = ref<string | undefined>(undefined);
 const requestNewQuery = ref(false);
 const isNativeOntology = computed(() => scope.value.kind === 'ontology');
+const showSubBar = computed(() => mode.value === 'view' || mode.value === 'edit');
+const showViewSurface = computed(
+  () => mode.value === 'view' || (mode.value === 'edit' && editSurface.value === 'graph'),
+);
+const showDefinitions = computed(
+  () => mode.value === 'edit' && editSurface.value === 'definitions' && isNativeOntology.value,
+);
+const subMode = computed(() =>
+  getSubModeConfiguration(
+    mode.value,
+    {
+      editSurface: editSurface.value,
+      viewSurface: surface.value,
+      querySurface: querySurface.value,
+    },
+    isRdfEnabled.value,
+    isNativeOntology.value,
+    t,
+  ),
+);
+const subModeCaption = computed(() => getSubModeCaption(mode.value, t));
+
+function onSubModeChange(id: string): void {
+  if (mode.value === 'view') {
+    const next = resolveViewSurfaceChange(id);
+    if (next) {
+      surface.value = next;
+    }
+    return;
+  }
+  if (mode.value === 'edit') {
+    const next = resolveEditSurfaceChange(id);
+    if (next) {
+      editSurface.value = next;
+    }
+  }
+}
+
 const selectedOntologyId = computed(() =>
   scope.value.kind === 'ontology' ? scope.value.ontologyId : undefined,
 );
@@ -435,6 +479,13 @@ function openPublication(tab: PublicationTab): void {
 
 function closePublication(): void {
   isPublicationOpen.value = false;
+}
+
+function onOntologySettingsSaved(_saved: Ontology): void {
+  const id = selectedOntologyId.value || ontology.value?.id;
+  if (id) {
+    void loadDetail(id);
+  }
 }
 
 function onPublicationPublished(): void {
@@ -1289,7 +1340,14 @@ onMounted(() => {
       @close="closePublication"
       @published="onPublicationPublished"
     />
-    <div v-show="mode === 'view'" data-testid="ontology-studio-view-surface">
+    <OntologyStudioSubBar
+      v-if="showSubBar"
+      :caption="subModeCaption"
+      :surfaces="subMode.items"
+      :surface="subMode.id"
+      @surface-change="onSubModeChange"
+    />
+    <div v-show="showViewSurface" data-testid="ontology-studio-view-surface">
     <Typography.Text v-if="errorMessage" type="danger" data-testid="ontology-error">
       {{ errorMessage }}
     </Typography.Text>
@@ -1315,10 +1373,6 @@ onMounted(() => {
           </Select.Option>
         </Select.OptGroup>
       </Select>
-      <Radio.Group v-model:value="surface" data-testid="ontology-surface" button-style="solid">
-        <Radio.Button value="graph">{{ t('ontology.browser.surfaceGraph') }}</Radio.Button>
-        <Radio.Button value="tree">{{ t('ontology.browser.surfaceTree') }}</Radio.Button>
-      </Radio.Group>
       <OntologyGraphModeTabs v-if="surface === 'graph'" :mode="graphMode" :data-disabled="graphLoading" @change="changeGraphMode" />
       <GraphSettingsPanel v-if="isSingleGlossaryScope && surface === 'graph'" :settings="graphSettings" @settings-change="onSettingsChange" />
       <Input
@@ -1535,302 +1589,7 @@ onMounted(() => {
           <Typography.Text v-if="ontology.reviewers.length > 0">{{ t('ontology.reviewers') }}: {{ joinRefNames(ontology.reviewers) }}</Typography.Text>
         </Space>
       </Card>
-      <Card
-        v-if="selectedConcept"
-        :loading="conceptDetailLoading"
-        :title="entityLabel(selectedConcept)"
-        style="margin-bottom: 16px"
-        data-testid="ontology-concept-detail"
-      >
-        <template #extra>
-          <Button size="small" data-testid="ontology-concept-close" @click="selectedConcept = null">
-            {{ t('crud.close') }}
-          </Button>
-        </template>
-        <Typography.Paragraph v-if="selectedConcept.description" type="secondary">
-          {{ selectedConcept.description }}
-        </Typography.Paragraph>
-        <Space direction="vertical">
-          <Typography.Text v-if="selectedConcept.iri">
-            {{ t('ontology.iri') }}: {{ selectedConcept.iri }}
-          </Typography.Text>
-          <Typography.Text v-if="selectedConcept.conceptType">
-            {{ t('ontology.concepts.type') }}: {{ selectedConcept.conceptType }}
-          </Typography.Text>
-          <Typography.Text v-if="selectedConcept.lifecycleStatus">
-            {{ t('ontology.concepts.status') }}: {{ selectedConcept.lifecycleStatus }}
-          </Typography.Text>
-          <Typography.Text v-if="selectedConcept.synonyms?.length">
-            {{ t('ontology.concepts.synonyms') }}: {{ selectedConcept.synonyms.join(', ') }}
-          </Typography.Text>
-          <Typography.Text v-if="selectedConcept.superClasses?.length">
-            {{ t('ontology.concepts.superClasses') }}:
-            <span v-for="(ref, index) in selectedConcept.superClasses" :key="ref.id || ref.name">
-              <a v-if="ref.id" href="#" @click.prevent="openConceptRef(ref)">{{ entityLabel(ref) }}</a>
-              <span v-else>{{ entityLabel(ref) }}</span>
-              <span v-if="index < (selectedConcept.superClasses?.length ?? 0) - 1">, </span>
-            </span>
-          </Typography.Text>
-          <Typography.Text v-if="selectedConcept.subClasses?.length">
-            {{ t('ontology.concepts.subClasses') }}:
-            <span v-for="(ref, index) in selectedConcept.subClasses" :key="ref.id || ref.name">
-              <a v-if="ref.id" href="#" @click.prevent="openConceptRef(ref)">{{ entityLabel(ref) }}</a>
-              <span v-else>{{ entityLabel(ref) }}</span>
-              <span v-if="index < (selectedConcept.subClasses?.length ?? 0) - 1">, </span>
-            </span>
-          </Typography.Text>
-          <Typography.Text v-if="selectedConcept.owners.length">
-            {{ t('ontology.owners') }}: {{ joinRefNames(selectedConcept.owners) }}
-          </Typography.Text>
-        </Space>
-        <div v-if="conceptBindings.length" style="margin-top: 12px" data-testid="ontology-concept-bindings">
-          <Typography.Title :level="5">{{ t('ontology.concepts.bindingsTitle') }}</Typography.Title>
-          <SmTable
-            row-key="assetId"
-            size="small"
-            :columns="[
-              { title: t('crud.name'), key: 'name' },
-              { title: t('crud.type'), key: 'type', width: 140 },
-              { title: t('ontology.concepts.bindingColumns'), key: 'columns', width: 110 },
-            ]"
-            :data-source="conceptBindings"
-            :pagination="false"
-          >
-            <template #bodyCell="{ column, record }">
-              <template v-if="column.key === 'name'">
-                {{ entityLabel((record as OntologyConceptBinding).asset) }}
-              </template>
-              <template v-else-if="column.key === 'type'">
-                {{ (record as OntologyConceptBinding).assetType || '—' }}
-              </template>
-              <template v-else-if="column.key === 'columns'">
-                {{ (record as OntologyConceptBinding).columnCount ?? '—' }}
-              </template>
-            </template>
-          </SmTable>
-        </div>
-      </Card>
-      <Card :title="`${t('ontology.concepts.title')} (${concepts.length})`" style="margin-bottom: 16px" data-testid="ontology-concepts">
-        <Input
-          v-model:value="conceptFilter"
-          allow-clear
-          data-testid="ontology-concepts-search"
-          :placeholder="t('ontology.concepts.searchPlaceholder')"
-          style="margin-bottom: 12px"
-        />
-        <SmTable
-          row-key="id"
-          test-id="ontology-concepts-table"
-          size="small"
-          :columns="conceptColumns"
-          :data-source="filteredConcepts"
-          :loading="detailLoading"
-          :pagination="false"
-          :empty-text="t('ontology.concepts.empty')"
-        >
-          <template #bodyCell="{ column, record }">
-            <template v-if="column.key === 'name'">
-              <a href="#" @click.prevent="openConceptDetail((record as OntologyConcept).id)">
-                {{ entityLabel(record as OntologyConcept) }}
-              </a>
-            </template>
-            <template v-else-if="column.key === 'description'">
-              {{ (record as OntologyConcept).description || '—' }}
-            </template>
-            <template v-else-if="column.key === 'conceptType'">
-              {{ (record as OntologyConcept).conceptType || '—' }}
-            </template>
-            <template v-else-if="column.key === 'iri'">
-              {{ (record as OntologyConcept).iri || '—' }}
-            </template>
-            <template v-else-if="column.key === 'lifecycleStatus'">
-              {{ (record as OntologyConcept).lifecycleStatus || '—' }}
-            </template>
-          </template>
-        </SmTable>
-        <Button
-          v-if="conceptAfter"
-          style="margin-top: 12px"
-          data-testid="ontology-concepts-load-more"
-          :loading="loadingMoreConcepts"
-          @click="loadMoreConcepts"
-        >
-          {{ t('ontology.loadMore') }}
-        </Button>
-      </Card>
-      <Card :title="`${t('ontology.properties.title')} (${properties.length})`" style="margin-bottom: 16px" data-testid="ontology-properties">
-        <Input
-          v-model:value="propertyFilter"
-          allow-clear
-          data-testid="ontology-properties-search"
-          :placeholder="t('ontology.properties.searchPlaceholder')"
-          style="margin-bottom: 12px"
-        />
-        <SmTable
-          row-key="id"
-          test-id="ontology-properties-table"
-          size="small"
-          :columns="propertyColumns"
-          :data-source="filteredProperties"
-          :loading="detailLoading"
-          :pagination="false"
-          :empty-text="t('ontology.properties.empty')"
-        >
-          <template #bodyCell="{ column, record }">
-            <template v-if="column.key === 'name'">
-              {{ entityLabel(record as OntologyProperty) }}
-            </template>
-            <template v-else-if="column.key === 'description'">
-              {{ (record as OntologyProperty).description || '—' }}
-            </template>
-            <template v-else-if="column.key === 'kind'">
-              {{ (record as OntologyProperty).kind || '—' }}
-            </template>
-            <template v-else-if="column.key === 'domain'">
-              {{ (record as OntologyProperty).domain || '—' }}
-            </template>
-            <template v-else-if="column.key === 'range'">
-              {{ (record as OntologyProperty).range || '—' }}
-            </template>
-          </template>
-        </SmTable>
-        <Button
-          v-if="propertyAfter"
-          style="margin-top: 12px"
-          data-testid="ontology-properties-load-more"
-          :loading="loadingMoreProperties"
-          @click="loadMoreProperties"
-        >
-          {{ t('ontology.loadMore') }}
-        </Button>
-      </Card>
-      <Card :title="`${t('ontology.axioms.title')} (${axioms.length})`" style="margin-bottom: 16px" data-testid="ontology-axioms">
-        <SmTable
-          row-key="id"
-          test-id="ontology-axioms-table"
-          size="small"
-          :columns="[
-            { title: t('ontology.axioms.name'), key: 'name' },
-            { title: t('ontology.axioms.type'), key: 'axiomType', width: 160 },
-            { title: t('ontology.axioms.subject'), key: 'subject' },
-            { title: t('ontology.axioms.target'), key: 'target' },
-          ]"
-          :data-source="axioms"
-          :loading="detailLoading"
-          :pagination="false"
-          :empty-text="t('ontology.axioms.empty')"
-        >
-          <template #bodyCell="{ column, record }">
-            <template v-if="column.key === 'name'">
-              {{ entityLabel(record as OntologyAxiom) }}
-            </template>
-            <template v-else-if="column.key === 'axiomType'">
-              {{ (record as OntologyAxiom).axiomType || '—' }}
-            </template>
-            <template v-else-if="column.key === 'subject'">
-              {{ (record as OntologyAxiom).subjectIri || '—' }}
-            </template>
-            <template v-else-if="column.key === 'target'">
-              {{ (record as OntologyAxiom).targetIri || (record as OntologyAxiom).literal || '—' }}
-            </template>
-          </template>
-        </SmTable>
-      </Card>
-      <Card :title="`${t('ontology.releases.title')} (${releases.length})`" style="margin-bottom: 16px" data-testid="ontology-releases">
-        <SmTable
-          row-key="id"
-          test-id="ontology-releases-table"
-          size="small"
-          :columns="[
-            { title: t('ontology.releases.name'), key: 'name' },
-            { title: t('ontology.releases.version'), key: 'version', width: 140 },
-            { title: t('ontology.releases.members'), key: 'members', width: 110 },
-            { title: t('ontology.releases.status'), key: 'status', width: 140 },
-          ]"
-          :data-source="releases"
-          :loading="detailLoading"
-          :pagination="false"
-          :empty-text="t('ontology.releases.empty')"
-        >
-          <template #bodyCell="{ column, record }">
-            <template v-if="column.key === 'name'">
-              {{ entityLabel(record as OntologyRelease) }}
-            </template>
-            <template v-else-if="column.key === 'version'">
-              {{ (record as OntologyRelease).semanticVersion || '—' }}
-            </template>
-            <template v-else-if="column.key === 'members'">
-              {{ (record as OntologyRelease).memberCount ?? '—' }}
-            </template>
-            <template v-else-if="column.key === 'status'">
-              {{ (record as OntologyRelease).entityStatus || '—' }}
-            </template>
-          </template>
-        </SmTable>
-      </Card>
-      <Card :title="t('ontology.packs.title')" data-testid="ontology-packs">
-        <Typography.Text v-if="packsError" type="danger" data-testid="ontology-packs-error">
-          {{ packsError }}
-        </Typography.Text>
-        <SmTable
-          row-key="name"
-          test-id="ontology-packs-table"
-          size="small"
-          :columns="[
-            { title: t('ontology.packs.name'), key: 'name' },
-            { title: t('ontology.packs.standard'), key: 'standard', width: 160 },
-            { title: t('ontology.packs.modules'), key: 'modules', width: 110 },
-            { title: '', key: 'actions', width: 130 },
-          ]"
-          :data-source="packs"
-          :pagination="false"
-          :empty-text="t('ontology.packs.empty')"
-        >
-          <template #bodyCell="{ column, record }">
-            <template v-if="column.key === 'name'">
-              {{ entityLabel(record as OntologyPack) }}
-            </template>
-            <template v-else-if="column.key === 'standard'">
-              {{ (record as OntologyPack).standard || '—' }}
-            </template>
-            <template v-else-if="column.key === 'modules'">
-              {{ (record as OntologyPack).modules.length }}
-            </template>
-            <template v-else-if="column.key === 'actions'">
-              <Button
-                size="small"
-                :data-testid="`ontology-pack-sample-${(record as OntologyPack).name}`"
-                :loading="samplingPack === (record as OntologyPack).name"
-                :disabled="!(record as OntologyPack).modules.length"
-                @click="onSamplePack(record as OntologyPack)"
-              >
-                {{ t('ontology.packs.sample') }}
-              </Button>
-            </template>
-          </template>
-        </SmTable>
-        <template v-for="pack in packs" :key="pack.name">
-          <div v-if="sampleByPack[pack.name]" style="margin-top: 12px" :data-testid="`ontology-pack-sample-result-${pack.name}`">
-            <Typography.Title :level="5">
-              {{ t('ontology.packs.sampleTitle', { name: pack.name }) }}
-            </Typography.Title>
-            <Typography.Paragraph type="secondary">
-              {{
-                t('ontology.packs.sampleSummary', {
-                  concepts: sampleByPack[pack.name]?.conceptCount ?? sampleByPack[pack.name]?.concepts.length ?? 0,
-                  relations: sampleByPack[pack.name]?.relationCount ?? 0,
-                })
-              }}
-            </Typography.Paragraph>
-            <ul>
-              <li v-for="concept in sampleByPack[pack.name]?.concepts ?? []" :key="concept.name">
-                {{ concept.name }}<span v-if="concept.iri"> ({{ concept.iri }})</span>
-              </li>
-            </ul>
           </div>
-        </template>
-      </Card>
-    </div>
     <FormModal
       :get-container="false"
       :open="showCreateModal"
@@ -1861,7 +1620,12 @@ onMounted(() => {
       </Form>
     </FormModal>
     </div>
-    <OntologyStudioView v-if="mode === 'edit'" embedded />
+    <OntologyStudioWorkspace
+      v-if="showDefinitions && selectedNativeOntology"
+      :ontology="selectedNativeOntology"
+      @working-change="loadDetail"
+      @saved="onOntologySettingsSaved"
+    />
     <div v-else-if="mode === 'query'" data-testid="ontology-studio-query-surface">
       <div
         v-if="!isCapabilityLoading && !isRdfEnabled"
