@@ -80,7 +80,7 @@ export const NAV_ENTRIES: NavEntry[] = [
     testId: 'governance-nav',
     items: [
       { key: 'governance-glossaries', titleKey: 'nav.glossary' },
-      { key: 'ontology-explorer', titleKey: 'nav.ontologyExplorer' },
+      { key: 'ontology-explorer', titleKey: 'nav.ontologyStudio' },
       { key: 'governance-classifications', titleKey: 'nav.classification' },
       { key: 'governance-metrics', titleKey: 'nav.metrics' },
       { key: 'column-bulk-ops', titleKey: 'nav.columnBulkOps' },
@@ -164,6 +164,9 @@ const DETAIL_TO_LIST: Record<string, string> = {
   'metric-official-tab': 'governance-metrics',
   'metric-official-subtab': 'governance-metrics',
   'workflow-detail': 'workflows',
+  // Official Ontology Studio is a single /governance/ontology page;
+  // the leftover product edit route should keep that sidebar item.
+  'ontology-studio': 'ontology-explorer',
   'governance-domain': 'governance-domains',
   'governance-data-product': 'governance-data-products',
   'quality-test-definition': 'quality-test-definitions',

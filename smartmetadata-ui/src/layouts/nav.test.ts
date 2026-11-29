@@ -218,6 +218,7 @@ describe('nav IA', () => {
     expect(selectedNavKey('asset')).toBe('search');
     expect(selectedNavKey('lineage')).toBe('lineage-home');
     expect(selectedNavKey('governance-term')).toBe('governance-glossaries');
+    expect(selectedNavKey('ontology-studio')).toBe('ontology-explorer');
     expect(selectedNavKey('quality-test-case')).toBe('quality-test-cases');
     expect(selectedNavKey('quality-test-suite')).toBe('quality-test-cases');
     expect(selectedNavKey('search')).toBe('search');

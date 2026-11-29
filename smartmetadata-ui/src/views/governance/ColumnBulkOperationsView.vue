@@ -5,7 +5,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { Button, Card, Empty, Form, Input, Select, Space, Spin, Switch, Tag, Typography, message } from 'ant-design-vue';
+import { Button, Card, Empty, Form, Input, Select, Space, Spin, Switch, Tag, Tooltip, Typography, message } from 'ant-design-vue';
 import FormModal from '@/components/shared/FormModal.vue';
 import PageHeader from '@/components/shared/PageHeader.vue';
 import SmTable from '@/components/shared/SmTable.vue';
@@ -694,9 +694,18 @@ onMounted(() => {
       :sub-header="t('columnBulkOperations.subtitle')"
     />
     <Space style="margin-bottom: 16px">
-      <Tag color="warning" :title="t('columnBulkOperations.deprecatedNote')">
-        {{ t('columnBulkOperations.deprecated') }}
-      </Tag>
+      <Tooltip>
+        <template #title>
+          <div data-testid="deprecated-popover">
+            <div>{{ t('columnBulkOperations.aboutThisFeature') }}</div>
+            <div>{{ t('columnBulkOperations.deprecated') }}</div>
+            <div>{{ t('columnBulkOperations.deprecatedNote') }}</div>
+          </div>
+        </template>
+        <Tag color="warning" data-testid="column-deprecated-badge">
+          {{ t('columnBulkOperations.deprecated') }}
+        </Tag>
+      </Tooltip>
       <Typography.Text type="secondary">
         {{
           t('columnBulkOperations.summary', {

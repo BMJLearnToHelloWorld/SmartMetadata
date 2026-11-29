@@ -862,17 +862,27 @@ export const router = createRouter({
           name: 'marketplace-overview',
           component: MarketplaceOverviewView,
         },
+        // Official ONTOLOGY_EXPLORER is /governance/ontology
+        // (constants.ts). Official OntologyExplorerPage is a single
+        // Studio shell (view/edit/query/ai/review are internal modes).
+        // The leftover /govern/ontology path redirects here. The
+        // product still serves edit on leftover /govern/ontology/studio
+        // (official has no such residual route; do not invent a merge
+        // in this cut).
         {
-          path: 'govern/ontology',
+          path: 'governance/ontology',
           name: 'ontology-explorer',
           component: OntologyExplorerView,
-          alias: 'governance/ontology',
         },
         {
           path: 'govern/ontology/studio',
           name: 'ontology-studio',
           component: OntologyStudioView,
           meta: { titleKey: 'ontology.edit.studioTitle' },
+        },
+        {
+          path: 'govern/ontology',
+          redirect: { name: 'ontology-explorer' },
         },
         {
           path: 'workflows',
@@ -983,15 +993,16 @@ export const router = createRouter({
           component: DocsView,
           meta: { titleKey: 'docs.title' },
         },
-        // Fixes batch 1: column-bulk-ops is no longer a residual shell —
-        // official COLUMN_BULK_OPERATIONS (/column-bulk-operations,
-        // constants.ts:180) has a real page, so this route serves the
-        // real grid view at the product's existing path.
+        // Official COLUMN_BULK_OPERATIONS is /column-bulk-operations
+        // (constants.ts). Leftover /govern/column-bulk-ops redirects.
         {
-          path: 'govern/column-bulk-ops',
+          path: 'column-bulk-operations',
           name: 'column-bulk-ops',
           component: ColumnBulkOperationsView,
-          alias: 'column-bulk-operations',
+        },
+        {
+          path: 'govern/column-bulk-ops',
+          redirect: { name: 'column-bulk-ops' },
         },
         // Batch B slice 1: official ENTITY_IMPORT
         // (/bulk/import/:entityType/:fqn, constants.ts:340).

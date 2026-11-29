@@ -1468,6 +1468,7 @@ const enUS = {
     marketplace: 'Data Marketplace',
     overview: 'Overview',
     ontologyExplorer: 'Ontology Explorer',
+    ontologyStudio: 'Ontology Studio',
     metrics: 'Metrics',
     columnBulkOps: 'Column Bulk Operations',
     workflows: 'Workflows',
@@ -6336,7 +6337,7 @@ const enUS = {
     switchPersona: 'Switch persona',
   },
   ontology: {
-    title: 'Ontology Explorer',
+    title: 'Ontology Studio',
     lead: 'Explore business ontology relationships.',
     selectPlaceholder: 'Select an ontology',
     create: 'Create ontology',
@@ -7175,8 +7176,9 @@ const enUS = {
     subtitle:
       'Bulk edit metadata across columns to improve consistency and governance.',
     deprecated: 'Deprecated',
+    aboutThisFeature: 'About this feature',
     deprecatedNote:
-      'This page is deprecated upstream but still functional; its grid, bulk edit and apply flows are supported.',
+      'This feature is deprecated but remains fully functional. You can continue using it for your existing workflows.',
     summary: '{columns} unique columns, {occurrences} occurrences',
     asset: 'Asset',
     viewAsset: 'View asset',

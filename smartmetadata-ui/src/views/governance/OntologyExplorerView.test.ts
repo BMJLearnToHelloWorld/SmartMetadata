@@ -177,12 +177,12 @@ function stubFetch(
   );
 }
 
-function mountPage(path = '/govern/ontology') {
+function mountPage(path = '/governance/ontology') {
   const pinia = createPinia();
   setActivePinia(pinia);
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: [{ path: '/govern/ontology', name: 'ontology-explorer', component: OntologyExplorerView }],
+    routes: [{ path: '/governance/ontology', name: 'ontology-explorer', component: OntologyExplorerView }],
   });
   return { pinia, router, path };
 }
@@ -211,7 +211,7 @@ describe('OntologyExplorerView', () => {
   });
 
   it('renders the selected ontology with concepts and properties', { timeout: 15000 }, async () => {
-    const wrapper = await mountAt('/govern/ontology?ontology=o1', () => stubFetch());
+    const wrapper = await mountAt('/governance/ontology?ontology=o1', () => stubFetch());
     expect(wrapper.find('[data-testid="ontology-explorer"]').exists()).toBe(true);
     const detail = wrapper.find('[data-testid="ontology-detail"]');
     expect(detail.text()).toContain('Sales Ontology');
@@ -227,7 +227,7 @@ describe('OntologyExplorerView', () => {
       vi.fn(async () => jsonResponse({ data: [], paging: { total: 0 } })),
     );
     const { pinia, router } = mountPage();
-    await router.push('/govern/ontology');
+    await router.push('/governance/ontology');
     await router.isReady();
     const wrapper = mount(OntologyExplorerView, {
       global: { plugins: [pinia, router, Antd, createTestI18n()] },
@@ -238,7 +238,7 @@ describe('OntologyExplorerView', () => {
 
   it('creates an ontology with the required name + iri + namespace', { timeout: 15000 }, async () => {
     const posts: Array<{ url: string; body: Record<string, unknown> }> = [];
-    const wrapper = await mountAt('/govern/ontology', () =>
+    const wrapper = await mountAt('/governance/ontology', () =>
       stubFetch((url, init) => {
         const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
         posts.push({ url, body });
@@ -262,14 +262,14 @@ describe('OntologyExplorerView', () => {
 
   describe('create permission gate (pin OntologyExplorerPage.tsx:436-441,663)', () => {
     it('shows the create button with an ontology Create grant', { timeout: 15000 }, async () => {
-      const wrapper = await mountAt('/govern/ontology', () =>
+      const wrapper = await mountAt('/governance/ontology', () =>
         stubFetch(undefined, { ontology: [{ operation: 'Create', access: 'allow' }] }),
       );
       expect(wrapper.find('[data-testid="ontology-create"]').exists()).toBe(true);
     });
 
     it('hides the toolbar create button without an ontology Create grant', { timeout: 15000 }, async () => {
-      const wrapper = await mountAt('/govern/ontology', () => stubFetch());
+      const wrapper = await mountAt('/governance/ontology', () => stubFetch());
       expect(wrapper.find('[data-testid="ontology-create"]').exists()).toBe(false);
     });
 
@@ -285,7 +285,7 @@ describe('OntologyExplorerView', () => {
         }),
       );
       const { pinia, router } = mountPage();
-      await router.push('/govern/ontology');
+      await router.push('/governance/ontology');
       await router.isReady();
       const wrapper = mount(OntologyExplorerView, {
         global: { plugins: [pinia, router, Antd, createTestI18n()] },
@@ -387,7 +387,7 @@ describe('OntologyExplorerView', () => {
       }),
     );
     const { pinia, router } = mountPage();
-    await router.push('/govern/ontology?ontology=o1');
+    await router.push('/governance/ontology?ontology=o1');
     await router.isReady();
     const wrapper = mount(OntologyExplorerView, {
       global: { plugins: [pinia, router, Antd, createTestI18n()] },
@@ -426,7 +426,7 @@ describe('OntologyExplorerView', () => {
   });
 
   it('defaults to the all-ontologies aggregate graph with a stats label', { timeout: 15000 }, async () => {
-    const wrapper = await mountAt('/govern/ontology', () => stubFetch());
+    const wrapper = await mountAt('/governance/ontology', () => stubFetch());
     expect(wrapper.find('[data-testid="ontology-graph-canvas"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="ontology-stats"]').text()).toContain('1 concepts · 0 relations');
     expect(wrapper.find('[data-testid="ontology-scope-select"]').text()).toContain('All ontologies');
@@ -434,13 +434,13 @@ describe('OntologyExplorerView', () => {
   });
 
   it('follows the glossary deep link to the glossary scope', { timeout: 15000 }, async () => {
-    const wrapper = await mountAt('/govern/ontology?scope=glossary:all', () => stubFetch());
+    const wrapper = await mountAt('/governance/ontology?scope=glossary:all', () => stubFetch());
     expect(wrapper.find('[data-testid="ontology-stats"]').text()).toContain('0 terms · 0 relations');
     expect(wrapper.find('[data-testid="ontology-detail"]').exists()).toBe(false);
   });
 
   it('shares selection between the graph and tree surfaces', { timeout: 15000 }, async () => {
-    const wrapper = await mountAt('/govern/ontology', () => stubFetch());
+    const wrapper = await mountAt('/governance/ontology', () => stubFetch());
     const radios = wrapper.findAll('[data-testid="ontology-surface"] input[type="radio"]');
     expect(radios).toHaveLength(2);
     await radios[1]!.setValue(true);
@@ -457,7 +457,7 @@ describe('OntologyExplorerView', () => {
   });
 
   it('shows the search empty state on a graph no-hit', { timeout: 15000 }, async () => {
-    const wrapper = await mountAt('/govern/ontology', () => stubFetch());
+    const wrapper = await mountAt('/governance/ontology', () => stubFetch());
     await wrapper.find('[data-testid="ontology-graph-search"]').setValue('zzz');
     await flushPromises();
     expect(wrapper.find('[data-testid="ontology-search-empty"]').exists()).toBe(true);
@@ -465,21 +465,21 @@ describe('OntologyExplorerView', () => {
   });
 
   it('shows the studio entry when any one E-D6 grant holds (ADR:2026-11-08-ontology-browser-studio-gate)', { timeout: 15000 }, async () => {
-    const wrapper = await mountAt('/govern/ontology', () =>
+    const wrapper = await mountAt('/governance/ontology', () =>
       stubFetch(undefined, { glossary: [{ operation: 'EditAll', access: 'allow' }] }),
     );
     expect(wrapper.find('[data-testid="ontology-open-studio"]').exists()).toBe(true);
   });
 
   it('shows the studio entry for the EditEntityRelationship item alone', { timeout: 15000 }, async () => {
-    const wrapper = await mountAt('/govern/ontology', () =>
+    const wrapper = await mountAt('/governance/ontology', () =>
       stubFetch(undefined, { glossaryTerm: [{ operation: 'EditEntityRelationship', access: 'allow' }] }),
     );
     expect(wrapper.find('[data-testid="ontology-open-studio"]').exists()).toBe(true);
   });
 
   it('hides the studio entry when no E-D6 grant holds, and when the permission call fails', { timeout: 15000 }, async () => {
-    const denied = await mountAt('/govern/ontology', () => stubFetch());
+    const denied = await mountAt('/governance/ontology', () => stubFetch());
     expect(denied.find('[data-testid="ontology-open-studio"]').exists()).toBe(false);
     denied.unmount();
     vi.stubGlobal(
@@ -499,7 +499,7 @@ describe('OntologyExplorerView', () => {
       }),
     );
     const { pinia, router } = mountPage();
-    await router.push('/govern/ontology');
+    await router.push('/governance/ontology');
     await router.isReady();
     const errored = mount(OntologyExplorerView, {
       global: { plugins: [pinia, router, Antd, createTestI18n()] },
@@ -551,7 +551,7 @@ describe('OntologyExplorerView', () => {
       }),
     );
     const { pinia, router } = mountPage();
-    await router.push('/govern/ontology');
+    await router.push('/governance/ontology');
     await router.isReady();
     const wrapper = mount(OntologyExplorerView, {
       global: { plugins: [pinia, router, Antd, createTestI18n()] },
@@ -644,7 +644,7 @@ describe('OntologyExplorerView', () => {
   }
 
   it('shows the health panel from the summary endpoint in the glossary scope', { timeout: 15000 }, async () => {
-    const wrapper = await mountAt('/govern/ontology?scope=glossary:all', () => stubGlossaryScopeFetch());
+    const wrapper = await mountAt('/governance/ontology?scope=glossary:all', () => stubGlossaryScopeFetch());
     const panel = wrapper.find('[data-testid="ontology-health-panel"]');
     expect(panel.exists()).toBe(true);
     expect(panel.text()).toContain('80%');
@@ -654,7 +654,7 @@ describe('OntologyExplorerView', () => {
   });
 
   it('switches to data mode in a single glossary and renders the data graph', { timeout: 15000 }, async () => {
-    const wrapper = await mountAt('/govern/ontology?scope=glossary:g1', () => stubGlossaryScopeFetch());
+    const wrapper = await mountAt('/governance/ontology?scope=glossary:g1', () => stubGlossaryScopeFetch());
     expect(wrapper.find('[data-testid="ontology-graph-canvas"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="ontology-graph-settings"]').exists()).toBe(true);
     await wrapper.find('[data-testid="ontology-graph-mode-data"]').trigger('click');

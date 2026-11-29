@@ -1452,6 +1452,7 @@ const zhCN = {
     marketplace: '数据资产市场',
     overview: '概览',
     ontologyExplorer: '本体探索器',
+    ontologyStudio: '本体工作室',
     metrics: '指标',
     columnBulkOps: '列批量操作',
     workflows: '工作流',
@@ -6256,7 +6257,7 @@ const zhCN = {
     switchPersona: '切换 Persona',
   },
   ontology: {
-    title: '本体探索器',
+    title: '本体工作室',
     lead: '探索业务本体关系。',
     selectPlaceholder: '选择本体',
     create: '创建本体',
@@ -7078,7 +7079,8 @@ const zhCN = {
   columnBulkOperations: {
     subtitle: '一次批量编辑多列元数据，提高一致性与治理水平。',
     deprecated: '已弃用',
-    deprecatedNote: '该页面在上游已弃用但仍可使用；其表格、批量编辑与应用流程均受支持。',
+    aboutThisFeature: '关于此功能',
+    deprecatedNote: '此功能已弃用，但仍可完全正常使用。您可以继续在现有工作流中使用它。',
     summary: '{columns} 个唯一列，{occurrences} 次出现',
     asset: '资产',
     viewAsset: '查看资产',

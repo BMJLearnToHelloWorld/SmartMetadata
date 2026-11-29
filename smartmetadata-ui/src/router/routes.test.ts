@@ -343,8 +343,9 @@ describe('settings route-pattern manifest (§4.5)', () => {
     expect(router.resolve('/customize-page/fqn/LandingPage').name).toBe('customize-page');
     expect(router.resolve('/settings/services/database').name).toBe('settings-services');
     expect(router.resolve('/settings/services/database').params.tab).toBe('database');
-    expect(router.resolve('/govern/column-bulk-ops').name).toBe('column-bulk-ops');
     expect(router.resolve('/column-bulk-operations').name).toBe('column-bulk-ops');
+    expect(router.resolve('/governance/ontology').name).toBe('ontology-explorer');
+    expect(router.resolve('/govern/ontology/studio').name).toBe('ontology-studio');
   });
 
   it('deletes the old settings records, the aliases and the forbidden route', () => {
@@ -631,6 +632,8 @@ describe('settings sections faces', () => {
     ['/governance/metrics', 'governance-metrics', {}],
     ['/governance/metrics/revenue', 'governance-metric', { fqn: 'revenue' }],
     ['/workflows/w1', 'workflow-detail', { fqn: 'w1', tab: 'workflow' }],
+    ['/govern/column-bulk-ops', 'column-bulk-ops', {}],
+    ['/govern/ontology', 'ontology-explorer', {}],
   ];
   it.each(redirectCases)('redirects %s to %s', (path, name, params) => {
     const resolved = resolveRedirect(path);

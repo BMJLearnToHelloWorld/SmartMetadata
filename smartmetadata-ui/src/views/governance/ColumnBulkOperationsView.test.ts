@@ -70,7 +70,7 @@ function mountPage() {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
-      { path: '/govern/column-bulk-ops', name: 'column-bulk-ops', component: ColumnBulkOperationsView },
+      { path: '/column-bulk-operations', name: 'column-bulk-ops', component: ColumnBulkOperationsView },
       { path: '/:entityType/:fqn', name: 'asset', component: { template: '<div />' } },
     ],
   });
@@ -79,7 +79,7 @@ function mountPage() {
 
 async function mountView() {
   const { pinia, router } = mountPage();
-  await router.push('/govern/column-bulk-ops');
+  await router.push('/column-bulk-operations');
   await router.isReady();
   const wrapper = mount(ColumnBulkOperationsView, {
     global: { plugins: [pinia, router, Antd, createTestI18n()] },
