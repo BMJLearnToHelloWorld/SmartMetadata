@@ -360,7 +360,7 @@ defineExpose({ handleNewQuery });
         <div v-if="errorMessage" data-testid="ontology-sparql-error">
           <Typography.Text type="danger">{{ errorMessage }}</Typography.Text>
         </div>
-        <OntologyQueryResults v-else-if="result" :result="result" />
+        <OntologyQueryResults v-else-if="result" :result="result" :graph-data="graphData ?? null" :relation-types="relationTypes ?? []" />
         <div v-else data-testid="ontology-sparql-results-empty">
           <Typography.Text type="secondary">{{ t('label.no-results-yet') }}</Typography.Text>
           <Typography.Paragraph type="secondary">{{ t('message.run-query-to-see-results') }}</Typography.Paragraph>

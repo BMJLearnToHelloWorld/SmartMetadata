@@ -6,21 +6,35 @@
 /**
  * Official OntologyQueryResults (table / single-variable chips / raw,
  * plus a table-to-subgraph toggle when SPARQL bindings form a graph).
- * The official G6 subgraph uses OntologyQueryResultGraph.utils; this
- * Vue port renders the official graph testid from those bindings
- * without inventing a second graph stack.
+ * The official subgraph is built by OntologyQueryResultGraph.utils and
+ * rendered on the existing official OntologyGraphCanvas path. Clicks are
+ * inert official-has: canEdit is false. Layout is official Circular with
+ * edge labels shown. No second G6 stack is introduced.
  */
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Radio, Table, Tag, Typography } from 'ant-design-vue';
+import type { RelationshipType } from '@/api/relationshipTypes';
 import { getTermDisplayText, type RDFTerm, type SparqlPlaygroundResult } from '@/api/sparql';
+import type { OntologyGraphData } from './ontologyGraph';
+import { buildGraphFromSparqlBindings } from './OntologyQueryResultGraph.utils';
+import OntologyGraphCanvas from './OntologyGraphCanvas.vue';
+import type { OntologyGraphSettings } from '@/types/ontologyDataGraph';
 
 const props = defineProps<{
   result: SparqlPlaygroundResult;
+  graphData?: OntologyGraphData | null;
+  relationTypes?: RelationshipType[];
 }>();
 
 const { t } = useI18n();
 const resultView = ref<'table' | 'graph'>('table');
+
+/** Official OntologyQueryResults: LayoutType.Circular + showEdgeLabels. */
+const QUERY_RESULT_GRAPH_SETTINGS: OntologyGraphSettings = {
+  layout: 'Circular',
+  showEdgeLabels: true,
+};
 
 const resultTable = computed(() => {
   const rows = props.result.parsed?.results?.bindings ?? [];
@@ -32,13 +46,16 @@ const resultTable = computed(() => {
   };
 });
 
-const hasResultGraph = computed(() => {
-  const variables = resultTable.value.variables;
-  if (variables.length < 2) {
-    return false;
-  }
-  return resultTable.value.rows.some((row) => variables.every((variable) => row[variable]?.value));
-});
+const resultGraph = computed(() =>
+  buildGraphFromSparqlBindings(
+    resultTable.value.rows,
+    resultTable.value.variables,
+    props.graphData ?? null,
+    props.relationTypes ?? [],
+  ),
+);
+
+const hasResultGraph = computed(() => resultGraph.value.edges.length > 0);
 
 const conceptResults = computed(() => {
   if (resultTable.value.variables.length !== 1) {
@@ -87,12 +104,16 @@ const columns = computed(() =>
         <Radio.Button value="graph">{{ t('label.graph') }}</Radio.Button>
       </Radio.Group>
     </div>
-    <div v-if="resultView === 'graph' && hasResultGraph" data-testid="ontology-sparql-result-graph" class="ontology-query-results__graph">
-      <ul>
-        <li v-for="(row, index) in resultTable.rows" :key="index">
-          {{ resultTable.variables.map((variable) => getTermDisplayText(row[variable])).join(' · ') }}
-        </li>
-      </ul>
+    <div
+      v-if="resultView === 'graph' && hasResultGraph"
+      data-testid="ontology-sparql-result-graph"
+      class="ontology-query-results__graph"
+    >
+      <OntologyGraphCanvas
+        :graph="resultGraph"
+        :can-edit="false"
+        :settings="QUERY_RESULT_GRAPH_SETTINGS"
+      />
     </div>
     <div
       v-else-if="resultTable.variables.length > 0 && resultTable.rows.length === 0"
@@ -133,11 +154,14 @@ const columns = computed(() =>
   justify-content: space-between;
   gap: 12px;
 }
-.ontology-query-results__chips,
-.ontology-query-results__graph {
+.ontology-query-results__chips {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+.ontology-query-results__graph {
+  height: 384px;
+  overflow: hidden;
 }
 .ontology-query-results__raw {
   margin: 0;

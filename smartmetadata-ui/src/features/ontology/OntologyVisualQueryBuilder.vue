@@ -164,7 +164,7 @@ async function runGenerated(): Promise<void> {
       <Typography.Text type="danger">{{ errorMessage }}</Typography.Text>
     </div>
     <div v-else-if="result" data-testid="ontology-builder-result">
-      <OntologyQueryResults :result="result" />
+      <OntologyQueryResults :result="result" :graph-data="graphData ?? null" :relation-types="relationTypes ?? []" />
     </div>
   </div>
 </template>

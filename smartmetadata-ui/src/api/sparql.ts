@@ -340,7 +340,7 @@ export function resolveSparqlInference(
   return available.includes(requested) ? requested : 'none';
 }
 
-function getTermLexicalValue(term?: RDFTerm): string {
+export function getTermLexicalValue(term?: RDFTerm): string {
   return typeof term?.value === 'string' ? term.value : '';
 }
 
