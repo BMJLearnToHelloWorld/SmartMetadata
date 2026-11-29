@@ -266,6 +266,14 @@ describe('settings route-pattern manifest (§4.5)', () => {
       fqn: 'w1',
       tab: 'workflow',
     });
+    // Official WorkflowDetailsTabs.CONFIGURATION is a valid :tab value
+    // but is unused by WorkflowBuilder (useFqn only). Keep the same
+    // official route; do not invent a configuration page.
+    expect(router.resolve('/workflows/w1/configuration').name).toBe('workflow-detail');
+    expect(router.resolve('/workflows/w1/configuration').params).toMatchObject({
+      fqn: 'w1',
+      tab: 'configuration',
+    });
     // /workflows/:fqn is a nameless redirect onto the official tab path;
     // resolve() does not follow it (see redirectCases below).
     expect(
