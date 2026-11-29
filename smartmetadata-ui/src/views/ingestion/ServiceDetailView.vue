@@ -57,6 +57,7 @@ import {
   firstServiceDetailTab,
   resolveServiceDetailTabs,
 } from '@/catalog/serviceDetailTabs';
+import PageLayout from '@/components/shared/PageLayout.vue';
 import SmState from '@/components/shared/SmState.vue';
 import FormModal from '@/components/shared/FormModal.vue';
 import AirflowMessageBanner from '@/components/ingestion/AirflowMessageBanner.vue';
@@ -1297,7 +1298,12 @@ onMounted(() => {
 </script>
 
 <template>
+  <PageLayout
+    class="service-details-page"
+    :document-title="entityLabel(service) || t('ingestion.services.title')"
+  >
   <EntityDetailShell
+    :framed="false"
     :title="entityLabel(service) || t('ingestion.services.title')"
     :name="service?.name"
     :fqn="service?.fullyQualifiedName"
@@ -1583,6 +1589,7 @@ onMounted(() => {
       </template>
     </template>
   </EntityDetailShell>
+  </PageLayout>
   <RunHistoryDrawer
     v-if="drawerLiveAgent"
     :agent="drawerLiveAgent"
@@ -1597,9 +1604,10 @@ onMounted(() => {
     @run="onDrawerRun"
   />
   <IngestionLogsModal
-    :open="serviceLogsPipeline !== null"
+    v-if="serviceLogsPipeline"
+    :open="true"
     :pipeline="serviceLogsPipeline"
-    :log-entity-type="serviceLogsPipeline ? logEntityTypeFor(serviceLogsPipeline) : ''"
+    :log-entity-type="logEntityTypeFor(serviceLogsPipeline)"
     @close="serviceLogsPipeline = null"
   />
   <KillPipelineModal
@@ -1643,6 +1651,9 @@ onMounted(() => {
 </template>
 
 <style scoped>
+.service-details-page {
+  background-color: var(--sm-bg-elevated);
+}
 .entity-detail__tab-lead {
   color: var(--sm-text-secondary);
   margin-bottom: 12px;
