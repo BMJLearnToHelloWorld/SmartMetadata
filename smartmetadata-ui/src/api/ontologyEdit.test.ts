@@ -22,6 +22,7 @@ import {
   getOntologyReleaseReview,
   getOntologyState,
   installOntologyPack,
+  getOntologyChangeSet,
   listOntologyChangeSets,
   listOntologyReleaseReviews,
   previewGlossaryTermDeleteImpact,
@@ -116,6 +117,21 @@ describe('ontologyEdit API', () => {
     const page = await listOntologyChangeSets({ state: 'DRAFT' });
     expect(page.data).toHaveLength(1);
     expect(lastFetch().url).toContain('/api/v1/ontologyChangeSets?state=DRAFT');
+
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({ data: [draft], paging: { total: 1 } })));
+    await listOntologyChangeSets({
+      fields: 'operations',
+      limit: 50,
+      memorySourced: true,
+      state: ['DRAFT', 'SUBMITTED', 'APPLY_FAILED'],
+    });
+    expect(lastFetch().url).toContain('fields=operations');
+    expect(lastFetch().url).toContain('memorySourced=true');
+    expect(lastFetch().url).toContain('state=DRAFT%2CSUBMITTED%2CAPPLY_FAILED');
+
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({ id: 'draft-id', name: 'draft-id', operations: [] })));
+    await getOntologyChangeSet('draft-id', 'operations');
+    expect(lastFetch().url).toContain('/api/v1/ontologyChangeSets/draft-id?fields=operations');
   });
 
   it('submits bulk operations and reads jobs and artifacts', async () => {

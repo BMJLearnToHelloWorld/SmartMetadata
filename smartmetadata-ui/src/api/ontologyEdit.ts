@@ -162,6 +162,24 @@ function mapChangeOperation(raw: Record<string, unknown>): OntologyChangeOperati
   };
 }
 
+
+function mapApplicationResult(raw: unknown): OntologyChangeSet['applicationResult'] {
+  const rec = asRecord(raw);
+  if (!rec || !Array.isArray(rec.results)) {
+    return undefined;
+  }
+  return {
+    results: rec.results.flatMap((item) => {
+      const row = asRecord(item);
+      if (!row) {
+        return [];
+      }
+      const message = asString(row.message) || undefined;
+      return message ? [{ message }] : [];
+    }),
+  };
+}
+
 function mapChangeSet(raw: Record<string, unknown>): OntologyChangeSet | null {
   const id = asString(raw.id);
   const name = asString(raw.name);
@@ -191,6 +209,8 @@ function mapChangeSet(raw: Record<string, unknown>): OntologyChangeSet | null {
           fullyQualifiedName: ontologyRefs[0].fullyQualifiedName,
         }
       : undefined,
+    glossaries: mapEntityRefs(raw.glossaries),
+    applicationResult: mapApplicationResult(raw.applicationResult),
     baseWorkingRevision: asNumber(raw.baseWorkingRevision),
     sourcePack: asString(raw.sourcePack) || undefined,
     owners: mapEntityRefs(raw.owners),
@@ -200,21 +220,31 @@ function mapChangeSet(raw: Record<string, unknown>): OntologyChangeSet | null {
   };
 }
 
-/** Official listOntologyChangeSets: GET /v1/ontologyChangeSets?state=&limit=&after=. */
+/** Official listOntologyChangeSets: GET /v1/ontologyChangeSets?state=&limit=&after=&fields=&memorySourced=. */
 export function listOntologyChangeSets(query: {
-  state?: string;
+  state?: string | string[];
   limit?: number;
   after?: string;
+  fields?: string;
+  memorySourced?: boolean;
 }): Promise<Paged<OntologyChangeSet>> {
+  const state = Array.isArray(query.state) ? query.state.join(',') : query.state;
   return apiRequest<unknown>(CHANGE_SETS_PATH, {
-    query: { state: query.state, limit: query.limit, after: query.after },
+    query: {
+      state,
+      limit: query.limit,
+      after: query.after,
+      fields: query.fields,
+      memorySourced: query.memorySourced,
+    },
   }).then((payload) => parsePaged(payload, mapChangeSet));
 }
 
-/** Official getOntologyChangeSet: GET /v1/ontologyChangeSets/{id}. */
-export async function getOntologyChangeSet(id: string): Promise<OntologyChangeSet> {
+/** Official getOntologyChangeSet: GET /v1/ontologyChangeSets/{id}?fields=. */
+export async function getOntologyChangeSet(id: string, fields?: string): Promise<OntologyChangeSet> {
   const raw = await apiRequest<Record<string, unknown>>(
     `${CHANGE_SETS_PATH}/${encodeURIComponent(id)}`,
+    { query: fields ? { fields } : undefined },
   );
   const mapped = mapChangeSet(asRecord(raw) ?? {});
   if (!mapped) {

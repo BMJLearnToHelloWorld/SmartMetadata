@@ -13,6 +13,8 @@ import OntologyStudioQueryConsole from '@/features/ontology/OntologyStudioQueryC
 import OntologyVisualQueryBuilder from '@/features/ontology/OntologyVisualQueryBuilder.vue';
 import OntologyStudioView from '@/views/governance/OntologyStudioView.vue';
 import ReviewTasksPanel from '@/features/ontology/ReviewTasksPanel.vue';
+import OntologyMemoryReviewPanel from '@/features/ontology/OntologyMemoryReviewPanel.vue';
+import { computeChangeSetPermissions, type MemoryReviewPermissions } from '@/features/ontology/ontologyMemoryReview';
 import OntologyAiAssistant from '@/features/ontology/OntologyAiAssistant.vue';
 import { useOntologyAiCapability } from '@/composables/useOntologyAiCapability';
 import {
@@ -232,6 +234,8 @@ const samplingPack = ref<string | null>(null);
  * studio's three-item entity formula must not be copied here.
  */
 const canOpenStudio = ref(false);
+const changeSetPermissions = ref<MemoryReviewPermissions>(computeChangeSetPermissions(false, null, null));
+const explorerRevision = ref(0);
 const studioGateLoaded = ref(false);
 const { isEnabled: isOntologyAiEnabled, isRdfEnabled, isLoading: isCapabilityLoading } =
   useOntologyAiCapability();
@@ -273,6 +277,11 @@ watch(
     }
   },
 );
+
+function onMemoryDraftApplied(): void {
+  explorerRevision.value += 1;
+  void applyScope(scope.value, { updateRoute: false });
+}
 
 function onModeChange(next: StudioMode): void {
   mode.value = next;
@@ -317,17 +326,24 @@ function onOpenAiQuery(query: string): void {
 
 async function loadStudioGate(): Promise<void> {
   try {
-    const [glossaryOps, glossaryTermOps] = await Promise.all([
+    const [glossaryOps, glossaryTermOps, changeSetOps] = await Promise.all([
       permissionStore.getResourcePermission('glossary').catch(() => null),
       permissionStore.getResourcePermission('glossaryTerm').catch(() => null),
+      permissionStore.getResourcePermission('ontologyChangeSet').catch(() => null),
     ]);
     canOpenStudio.value =
       permissionStore.isAdminUser ||
       glossaryOps?.EditAll === true ||
       glossaryOps?.EditGlossaryTerms === true ||
       glossaryTermOps?.EditEntityRelationship === true;
+    changeSetPermissions.value = computeChangeSetPermissions(
+      permissionStore.isAdminUser,
+      glossaryOps,
+      changeSetOps,
+    );
   } catch {
     canOpenStudio.value = false;
+    changeSetPermissions.value = computeChangeSetPermissions(false, null, null);
   } finally {
     studioGateLoaded.value = true;
   }
@@ -1764,7 +1780,13 @@ onMounted(() => {
       </div>
     </div>
     <div v-else-if="mode === 'review'" data-testid="ontology-studio-review-surface">
-      <ReviewTasksPanel />
+      <OntologyMemoryReviewPanel
+        :can-apply="changeSetPermissions.canApply"
+        :can-discard="changeSetPermissions.canDiscard"
+        :can-submit="changeSetPermissions.canSubmit"
+        :initial-draft-id="linkedDraftId(route.query)"
+        @applied="onMemoryDraftApplied"
+      />
     </div>
     <div v-else-if="mode === 'ai'" data-testid="ontology-studio-ai-surface">
       <OntologyAiAssistant
