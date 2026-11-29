@@ -361,6 +361,12 @@ describe('settings route-pattern manifest (§4.5)', () => {
     expect(router.resolve('/settings/services/database').name).toBe('settings-services');
     expect(router.resolve('/settings/services/database').params.tab).toBe('database');
     expect(router.resolve('/column-bulk-operations').name).toBe('column-bulk-ops');
+    expect(router.resolve('/request-tags/table/svc.db.schema.orders').name).toBe('request-tags');
+    expect(router.resolve('/request-tags/table/svc.db.schema.orders').params).toMatchObject({
+      entityType: 'table',
+      fqn: 'svc.db.schema.orders',
+    });
+    expect(router.resolve('/update-tags/table/svc.db.schema.orders').name).toBe('update-tags');
     expect(router.resolve('/governance/ontology').name).toBe('ontology-explorer');
     expect(router.resolve('/govern/ontology/studio').name).toBe('ontology-studio');
   });

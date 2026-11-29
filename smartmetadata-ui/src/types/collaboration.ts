@@ -269,7 +269,7 @@ export interface CreateTaskRequest {
   about?: string;
   assignees?: string[];
   priority?: string;
-  payload?: DataAccessRequestPayload;
+  payload?: Record<string, unknown>;
 }
 
 /**

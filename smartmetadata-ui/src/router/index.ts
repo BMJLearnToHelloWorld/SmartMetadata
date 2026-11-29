@@ -118,6 +118,7 @@ const DataAccessRequestsView = () => import('@/views/collaboration/DataAccessReq
 const DataAccessRequestCreateView = () => import('@/views/collaboration/DataAccessRequestCreateView.vue');
 const InboxView = () => import('@/views/inbox/InboxView.vue');
 const TasksListView = () => import('@/views/collaboration/TasksListView.vue');
+const TagUpdateTaskPage = () => import('@/views/collaboration/TagUpdateTaskPage.vue');
 const ContextCenterOverviewView = () => import('@/views/contextCenter/ContextCenterOverviewView.vue');
 const ContextCenterArticlesView = () => import('@/views/contextCenter/ContextCenterArticlesView.vue');
 const KnowledgePageVersionView = () =>
@@ -1332,6 +1333,28 @@ export const router = createRouter({
         { path: 'tour', name: 'tour', component: TourStartView, meta: { titleKey: 'tour.title' } },
         { path: 'tasks', name: 'tasks', component: TasksListView },
         { path: 'tasks/:id', name: 'task', component: TaskDetailView, props: true },
+        // Official REQUEST_TAGS / UPDATE_TAGS (RequestTagPage / UpdateTagPage):
+        // real TagUpdate task-create forms, not placeholder pages.
+        {
+          path: 'request-tags/:entityType/:fqn',
+          name: 'request-tags',
+          component: TagUpdateTaskPage,
+          props: (route) => ({
+            mode: 'request' as const,
+            entityType: route.params.entityType as string,
+            fqn: route.params.fqn as string,
+          }),
+        },
+        {
+          path: 'update-tags/:entityType/:fqn',
+          name: 'update-tags',
+          component: TagUpdateTaskPage,
+          props: (route) => ({
+            mode: 'update' as const,
+            entityType: route.params.entityType as string,
+            fqn: route.params.fqn as string,
+          }),
+        },
         { path: 'data-access-requests', name: 'data-access-requests', component: DataAccessRequestsView, meta: { titleKey: 'collaboration.dataAccess.title' } },
         { path: 'data-access-requests/new', name: 'data-access-request-new', component: DataAccessRequestCreateView, meta: { titleKey: 'collaboration.dataAccess.createTitle' } },
         { path: 'settings/notifications/announcements', name: 'announcements', component: AnnouncementsListView, meta: { guard: 'admin-only' } },
