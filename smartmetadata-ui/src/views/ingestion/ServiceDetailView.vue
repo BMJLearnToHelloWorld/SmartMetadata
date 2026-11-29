@@ -90,8 +90,7 @@ import {
   AUTO_PILOT_APP_NAME,
   AUTO_PILOT_WORKFLOW_NAME,
   getDayAgoStartGMTinMillis,
-  isAutoPilotServiceType,
-  isExcludedAutoPilotServiceType,
+  shouldTriggerAutoPilot,
 } from '@/ingestion/autoPilot';
 import { agentOverflowPermissions, type AgentAction } from '@/ingestion/agentsUtils';
 import { shouldTestConnection } from '@/ingestion/connectionTest';
@@ -351,8 +350,7 @@ const showTriggerButton = computed(
   () =>
     service.value !== null &&
     !!serviceEntityType.value &&
-    isAutoPilotServiceType(serviceEntityType.value) &&
-    !isExcludedAutoPilotServiceType(serviceEntityType.value) &&
+    shouldTriggerAutoPilot(serviceEntityType.value) &&
     applicationTriggerAllowed.value,
 );
 

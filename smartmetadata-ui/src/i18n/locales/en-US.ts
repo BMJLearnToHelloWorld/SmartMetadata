@@ -7950,14 +7950,6 @@ const enUS = {
         schemaFilterPattern: {
           description: 'Regex to only include/exclude schemas that matches the pattern.',
         },
-        shardedTables: {
-          description: 'BigQuery daily shard grouping. Omitted configuration remains disabled.',
-          enabled: {
-            description: 'Group BigQuery daily shards into a stable logical table using the newest shard for columns and execution.',
-            label: 'Group Sharded Tables',
-          },
-          label: 'Sharded Tables',
-        },
         storedProcedureFilterPattern: {
           description: 'Regex to only include/exclude stored procedures that matches the pattern.',
         },

@@ -7842,14 +7842,6 @@ const zhCN = {
         schemaFilterPattern: {
           description: '仅包含/排除与该模式匹配的数据模式的正则表达式。',
         },
-        shardedTables: {
-          description: 'BigQuery 每日分片分组。省略此配置则保持禁用。',
-          enabled: {
-            description: '将 BigQuery 每日分片分组为稳定的逻辑表，使用最新分片的列和执行信息。',
-            label: '分片表分组',
-          },
-          label: '分片表',
-        },
         storedProcedureFilterPattern: {
           description: '仅包含/排除与该模式匹配的存储过程的正则表达式。',
         },
