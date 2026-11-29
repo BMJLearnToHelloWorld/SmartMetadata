@@ -306,6 +306,23 @@ describe('settings route-pattern manifest (§4.5)', () => {
     expect(router.resolve('/metric/revenue').params).toMatchObject({ fqn: 'revenue' });
   });
 
+  it('keeps leftover governance :id paths as FQN resolvers, not a second live IA', () => {
+    // Official go-forward is /glossary/:fqn, /tags/:fqn, and /tag/:fqn.
+    // The leftover names stay so old router.push({ name, params: { id } })
+    // still resolve; the record is the redirect view, not the detail page.
+    const leftover = [
+      ['/governance/glossaries/g1', 'governance-glossary', 'glossary'],
+      ['/governance/classifications/c1', 'governance-classification', 'classification'],
+      ['/governance/terms/t1', 'governance-term', 'term'],
+      ['/governance/tags/tag1', 'governance-tag', 'tag'],
+    ] as const;
+    for (const [path, name, kind] of leftover) {
+      const resolved = router.resolve(path);
+      expect(resolved.name).toBe(name);
+      expect(resolved.meta.leftoverOfficialRedirect).toBe(kind);
+    }
+  });
+
   it('resolves staged-retained records at their original URLs', () => {
     // B-9 (a1): the user detail segment is `:fqn` (the value is the username).
     expect(router.resolve('/admin/users/u1').name).toBe('admin-user');

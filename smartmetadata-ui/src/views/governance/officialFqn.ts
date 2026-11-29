@@ -120,8 +120,93 @@ export async function resolveOfficialFqn(
   }
   return { kind: 'term', id: term.id, fqn: term.fullyQualifiedName || fqn };
 }
+export type LeftoverGovernanceKind = 'glossary' | 'term' | 'classification' | 'tag';
+
+const ENTITY_UUID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function isEntityUuid(value: string): boolean {
+  return ENTITY_UUID.test(value);
+}
+
+function leftoverOfficialLocation(
+  kind: LeftoverGovernanceKind,
+  fqn: string,
+): { name: string; params?: Record<string, string> } {
+  if (kind === 'classification') {
+    return { name: 'classification-official', params: { fqn } };
+  }
+  if (kind === 'tag') {
+    return { name: 'tag-official', params: { fqn } };
+  }
+  return { name: 'glossary-official', params: { fqn } };
+}
+
+function leftoverListLocation(
+  kind: LeftoverGovernanceKind,
+): { name: string; params?: Record<string, string> } {
+  if (kind === 'classification' || kind === 'tag') {
+    return { name: 'governance-classifications' };
+  }
+  return { name: 'governance-glossaries' };
+}
+
+async function resolveLeftoverFqn(kind: LeftoverGovernanceKind, id: string): Promise<string> {
+  if (kind === 'classification') {
+    const attempts = isEntityUuid(id)
+      ? [() => getClassification(id), () => getClassificationByName(id)]
+      : [() => getClassificationByName(id), () => getClassification(id)];
+    const entity = await firstFound(attempts);
+    return entity.fullyQualifiedName || entity.name || id;
+  }
+  if (kind === 'tag') {
+    const attempts = isEntityUuid(id)
+      ? [() => getTag(id), () => getTagByFqn(id)]
+      : [() => getTagByFqn(id), () => getTag(id)];
+    const entity = await firstFound(attempts);
+    return entity.fullyQualifiedName || entity.name || id;
+  }
+  if (kind === 'term') {
+    const attempts = isEntityUuid(id)
+      ? [() => getGlossaryTerm(id), () => getGlossaryTermByFqn(id)]
+      : [() => getGlossaryTermByFqn(id), () => getGlossaryTerm(id)];
+    const entity = await firstFound(attempts);
+    return entity.fullyQualifiedName || entity.name || id;
+  }
+  const attempts = isEntityUuid(id)
+    ? [() => getGlossary(id), () => getGlossaryByFqn(id)]
+    : [() => getGlossaryByFqn(id), () => getGlossary(id)];
+  const entity = await firstFound(attempts);
+  return entity.fullyQualifiedName || entity.name || id;
+}
+
+/**
+ * Resolve a leftover `/governance/{glossaries|classifications|terms|tags}/:id`
+ * param (UUID or already an FQN) onto the official go-forward route.
+ * Official has no residual live id shape for these pages; old links must
+ * still reach `/glossary/:fqn`, `/tags/:fqn`, or `/tag/:fqn`. A lookup
+ * failure keeps the official path with the raw param so the official
+ * page, not a second IA, shows the error.
+ */
+export async function resolveLeftoverGovernanceLocation(
+  kind: LeftoverGovernanceKind,
+  rawId: string,
+): Promise<{ name: string; params?: Record<string, string> }> {
+  const id = decodeParam(rawId).trim();
+  if (!id) {
+    return leftoverListLocation(kind);
+  }
+  try {
+    const fqn = await resolveLeftoverFqn(kind, id);
+    return leftoverOfficialLocation(kind, fqn);
+  } catch {
+    return leftoverOfficialLocation(kind, id);
+  }
+}
+
 declare module 'vue-router' {
   interface RouteMeta {
     officialFqnKind?: OfficialFqnKind;
+    leftoverOfficialRedirect?: LeftoverGovernanceKind;
   }
 }

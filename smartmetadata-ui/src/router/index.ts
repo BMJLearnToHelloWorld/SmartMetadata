@@ -81,7 +81,7 @@ const TimeFormatSettingsView = () => import('@/views/admin/TimeFormatSettingsVie
 const TeamDetailView = () => import('@/views/admin/TeamDetailView.vue');
 const UserDetailView = () => import('@/views/admin/UserDetailView.vue');
 const UsersListView = () => import('@/views/admin/UsersListView.vue');
-const ClassificationDetailView = () => import('@/views/governance/ClassificationDetailView.vue');
+const GovernanceOfficialRedirectView = () => import('@/views/governance/GovernanceOfficialRedirectView.vue');
 const TagsPageView = () => import('@/views/governance/TagsPageView.vue');
 const DataProductDetailView = () => import('@/views/governance/DataProductDetailView.vue');
 const DataProductsListView = () => import('@/views/governance/DataProductsListView.vue');
@@ -90,9 +90,6 @@ const DomainsListView = () => import('@/views/governance/DomainsListView.vue');
 const GlossaryPageView = () => import('@/views/governance/GlossaryPageView.vue');
 const MetricsListView = () => import('@/views/governance/MetricsListView.vue');
 const MetricDetailView = () => import('@/views/governance/MetricDetailView.vue');
-const GlossaryDetailView = () => import('@/views/governance/GlossaryDetailView.vue');
-const GlossaryTermDetailView = () => import('@/views/governance/GlossaryTermDetailView.vue');
-const TagDetailView = () => import('@/views/governance/TagDetailView.vue');
 const AlertDetailView = () => import('@/views/observability/AlertDetailView.vue');
 const AlertsListView = () => import('@/views/observability/AlertsListView.vue');
 const AlertFormView = () => import('@/views/observability/AlertFormView.vue');
@@ -547,17 +544,22 @@ export const router = createRouter({
         // Official ADD_GLOSSARY '/glossary/add' is retired; the add
         // flow is a drawer on the glossary page (GlossaryRouter.tsx).
         { path: 'glossary/add', redirect: { name: 'governance-glossaries' } },
+        // Official has no residual live id shape. Leftover :id paths
+        // resolve the FQN and replace onto /glossary/:fqn so old links
+        // still reach the official left-panel page (not a second IA).
         {
           path: 'governance/glossaries/:id',
           name: 'governance-glossary',
-          component: GlossaryDetailView,
-          props: true,
+          component: GovernanceOfficialRedirectView,
+          props: (route) => ({ kind: 'glossary', id: route.params.id as string }),
+          meta: { leftoverOfficialRedirect: 'glossary' },
         },
         {
           path: 'governance/terms/:id',
           name: 'governance-term',
-          component: GlossaryTermDetailView,
-          props: true,
+          component: GovernanceOfficialRedirectView,
+          props: (route) => ({ kind: 'term', id: route.params.id as string }),
+          meta: { leftoverOfficialRedirect: 'term' },
         },
         // Official TagsPage at '/tags' (ClassificationRouter). The
         // leftover product table path redirects here.
@@ -566,10 +568,17 @@ export const router = createRouter({
         {
           path: 'governance/classifications/:id',
           name: 'governance-classification',
-          component: ClassificationDetailView,
-          props: true,
+          component: GovernanceOfficialRedirectView,
+          props: (route) => ({ kind: 'classification', id: route.params.id as string }),
+          meta: { leftoverOfficialRedirect: 'classification' },
         },
-        { path: 'governance/tags/:id', name: 'governance-tag', component: TagDetailView, props: true },
+        {
+          path: 'governance/tags/:id',
+          name: 'governance-tag',
+          component: GovernanceOfficialRedirectView,
+          props: (route) => ({ kind: 'tag', id: route.params.id as string }),
+          meta: { leftoverOfficialRedirect: 'tag' },
+        },
         {
           path: 'governance/tags/:id/versions/:version',
           name: 'governance-tag-version',

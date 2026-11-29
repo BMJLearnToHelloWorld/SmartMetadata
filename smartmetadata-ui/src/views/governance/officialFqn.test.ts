@@ -31,7 +31,7 @@ import { getClassification, getClassificationByName } from '@/api/classification
 import { getGlossary, getGlossaryByFqn } from '@/api/glossaries';
 import { getGlossaryTerm, getGlossaryTermByFqn } from '@/api/glossaryTerms';
 import { getTag, getTagByFqn } from '@/api/tags';
-import { resolveOfficialFqn } from './officialFqn';
+import { resolveLeftoverGovernanceLocation, resolveOfficialFqn } from './officialFqn';
 
 const notFound = () => Promise.reject(new ApiError(404, '', 'not found'));
 
@@ -123,5 +123,104 @@ describe('resolveOfficialFqn', () => {
     });
     await resolveOfficialFqn('glossary-or-term', 'Data%20Quality');
     expect(getGlossaryByFqn).toHaveBeenCalledWith('Data Quality');
+  });
+});
+
+describe('resolveLeftoverGovernanceLocation', () => {
+  beforeEach(() => {
+    vi.mocked(getClassification).mockReset();
+    vi.mocked(getClassificationByName).mockReset();
+    vi.mocked(getGlossary).mockReset();
+    vi.mocked(getGlossaryByFqn).mockReset();
+    vi.mocked(getGlossaryTerm).mockReset();
+    vi.mocked(getGlossaryTermByFqn).mockReset();
+    vi.mocked(getTag).mockReset();
+    vi.mocked(getTagByFqn).mockReset();
+  });
+
+  const glossaryId = '3d1f9a6e-2b14-4c0a-9e8f-7a6b5c4d3e2f';
+  const classificationId = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+
+  it('looks up a glossary UUID and returns the official /glossary/:fqn route', async () => {
+    vi.mocked(getGlossary).mockResolvedValue({
+      id: glossaryId,
+      name: 'Business',
+      fullyQualifiedName: 'Business',
+    });
+    await expect(resolveLeftoverGovernanceLocation('glossary', glossaryId)).resolves.toEqual({
+      name: 'glossary-official',
+      params: { fqn: 'Business' },
+    });
+    expect(getGlossary).toHaveBeenCalledWith(glossaryId);
+    expect(getGlossaryByFqn).not.toHaveBeenCalled();
+  });
+
+  it('treats a leftover glossary name as an FQN and does not look it up by id first', async () => {
+    vi.mocked(getGlossaryByFqn).mockResolvedValue({
+      id: 'g1',
+      name: 'Business',
+      fullyQualifiedName: 'Business',
+    });
+    await expect(resolveLeftoverGovernanceLocation('glossary', 'Business')).resolves.toEqual({
+      name: 'glossary-official',
+      params: { fqn: 'Business' },
+    });
+    expect(getGlossaryByFqn).toHaveBeenCalledWith('Business');
+    expect(getGlossary).not.toHaveBeenCalled();
+  });
+
+  it('looks up a classification UUID and returns official /tags/:fqn', async () => {
+    vi.mocked(getClassification).mockResolvedValue({
+      id: classificationId,
+      name: 'PII',
+      fullyQualifiedName: 'PII',
+    });
+    await expect(
+      resolveLeftoverGovernanceLocation('classification', classificationId),
+    ).resolves.toEqual({
+      name: 'classification-official',
+      params: { fqn: 'PII' },
+    });
+    expect(getClassification).toHaveBeenCalledWith(classificationId);
+    expect(getClassificationByName).not.toHaveBeenCalled();
+  });
+
+  it('resolves leftover term and tag ids onto official /glossary/:fqn and /tag/:fqn', async () => {
+    vi.mocked(getGlossaryTerm).mockResolvedValue({
+      id: glossaryId,
+      name: 'Customer',
+      fullyQualifiedName: 'Business.Customer',
+    });
+    vi.mocked(getTag).mockResolvedValue({
+      id: classificationId,
+      name: 'Sensitive',
+      fullyQualifiedName: 'PII.Sensitive',
+    } as never);
+    await expect(resolveLeftoverGovernanceLocation('term', glossaryId)).resolves.toEqual({
+      name: 'glossary-official',
+      params: { fqn: 'Business.Customer' },
+    });
+    await expect(resolveLeftoverGovernanceLocation('tag', classificationId)).resolves.toEqual({
+      name: 'tag-official',
+      params: { fqn: 'PII.Sensitive' },
+    });
+  });
+
+  it('falls through to the official FQN path when the leftover id cannot be loaded', async () => {
+    vi.mocked(getGlossary).mockImplementation(notFound);
+    vi.mocked(getGlossaryByFqn).mockImplementation(notFound);
+    await expect(resolveLeftoverGovernanceLocation('glossary', glossaryId)).resolves.toEqual({
+      name: 'glossary-official',
+      params: { fqn: glossaryId },
+    });
+  });
+
+  it('sends an empty leftover id to the official list, not a second IA', async () => {
+    await expect(resolveLeftoverGovernanceLocation('glossary', '  ')).resolves.toEqual({
+      name: 'governance-glossaries',
+    });
+    await expect(resolveLeftoverGovernanceLocation('classification', '')).resolves.toEqual({
+      name: 'governance-classifications',
+    });
   });
 });
