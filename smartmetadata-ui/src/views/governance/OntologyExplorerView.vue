@@ -13,7 +13,7 @@ import OntologyStudioQueryConsole from '@/features/ontology/OntologyStudioQueryC
 import OntologyVisualQueryBuilder from '@/features/ontology/OntologyVisualQueryBuilder.vue';
 import OntologyStudioView from '@/views/governance/OntologyStudioView.vue';
 import ReviewTasksPanel from '@/features/ontology/ReviewTasksPanel.vue';
-import AiSuggestionsPanel from '@/features/ontology/AiSuggestionsPanel.vue';
+import OntologyAiAssistant from '@/features/ontology/OntologyAiAssistant.vue';
 import { useOntologyAiCapability } from '@/composables/useOntologyAiCapability';
 import {
   computeModeTabs,
@@ -238,7 +238,9 @@ const { isEnabled: isOntologyAiEnabled, isRdfEnabled, isLoading: isCapabilityLoa
 const mode = ref<StudioMode>(
   readPendingStudioMode(window.history.state) ?? studioModeFor(linkedDraftId(route.query)),
 );
-const modeTabs = computed(() => computeModeTabs(canOpenStudio.value, isOntologyAiEnabled.value));
+const modeTabs = computed(() =>
+  computeModeTabs(canOpenStudio.value, scope.value.kind === 'glossaries' && isOntologyAiEnabled.value),
+);
 
 watch(
   () =>
@@ -248,6 +250,7 @@ watch(
       isOntologyAiEnabled.value,
       isCapabilityLoading.value,
       studioGateLoaded.value,
+      scope.value.kind,
     ] as const,
   () => {
     if (!studioGateLoaded.value) {
@@ -256,7 +259,7 @@ watch(
     if (mode.value === 'edit' && !canOpenStudio.value) {
       mode.value = 'view';
     }
-    if (mode.value === 'ai' && !isCapabilityLoading.value && !isOntologyAiEnabled.value) {
+    if (mode.value === 'ai' && !isCapabilityLoading.value && (scope.value.kind === 'ontology' || !isOntologyAiEnabled.value)) {
       mode.value = 'view';
     }
   },
@@ -304,6 +307,12 @@ function onNewQuery(): void {
 function onEditAsSparql(text: string): void {
   pendingQuery.value = text;
   querySurface.value = 'console';
+}
+
+function onOpenAiQuery(query: string): void {
+  pendingQuery.value = query;
+  querySurface.value = 'console';
+  mode.value = 'query';
 }
 
 async function loadStudioGate(): Promise<void> {
@@ -407,6 +416,10 @@ const statsLabel = computed(() => {
 
 // Stage 2: scope-derived helpers for the health panel, inspectors and data mode.
 const isGlossaryScope = computed(() => scope.value.kind === 'glossaries');
+const selectedGlossary = computed(() => {
+  const id = scope.value.kind === 'glossaries' ? scope.value.glossaryId : undefined;
+  return id ? glossaries.value.find((item) => item.id === id) : undefined;
+});
 const isSingleGlossaryScope = computed(
   () => scope.value.kind === 'glossaries' && Boolean(scope.value.glossaryId),
 );
@@ -1754,7 +1767,13 @@ onMounted(() => {
       <ReviewTasksPanel />
     </div>
     <div v-else-if="mode === 'ai'" data-testid="ontology-studio-ai-surface">
-      <AiSuggestionsPanel :can-edit="canOpenStudio" />
+      <OntologyAiAssistant
+        :can-create-draft="canOpenStudio"
+        :glossary="selectedGlossary"
+        :graph-data="graphData"
+        :relationship-types="relationshipTypes"
+        @open-query="onOpenAiQuery"
+      />
     </div>
   </div>
 </template>

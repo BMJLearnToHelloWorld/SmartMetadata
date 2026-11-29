@@ -29,6 +29,7 @@ import {
   renewOntologyEditLock,
   replaceOntologyChangeOperations,
   submitOntologyBulkOperation,
+  generateOntologySparql,
   suggestOntologyMappings,
   suggestOntologyRelationships,
   undoOntologyChangeSet,
@@ -163,6 +164,14 @@ describe('ontologyEdit API', () => {
     expect(lastFetch().url).toContain('/api/v1/ontology/ai/mappings/suggestions');
     vi.stubGlobal(
       'fetch',
+      vi.fn(async () => jsonResponse({ query: 'SELECT ?concept WHERE { ?concept a <http://www.w3.org/2004/02/skos/core#Concept> }', explanation: 'Lists concepts.', modelId: 'm1', generatedAt: 1 })),
+    );
+    const generated = await generateOntologySparql({ glossaries: ['Sales.Glossary'], question: 'Show every concept' });
+    expect(generated.query).toContain('SELECT ?concept');
+    expect(lastFetch().url).toContain('/api/v1/ontology/ai/sparql');
+    expect(lastFetch().init?.method).toBe('POST');
+    vi.stubGlobal(
+      'fetch',
       vi.fn(async () => jsonResponse({ glossary: 'g1', statement: 'A implies B', asserted: ['A'], inferred: ['B'], explanations: [{ statement: 'B', derivation: ['A', 'rule1'] }] })),
     );
     const explanation = await explainOntologyInference({ glossaryId: 'g1', statement: 'A implies B' });
@@ -238,4 +247,5 @@ describe('ontologyEdit API', () => {
     expect(impact.mappingCount).toBe(1);
     expect(lastFetch().url).toContain('/api/v1/ontology/impacts/glossaryTerms/t1/delete');
   });
+
 });

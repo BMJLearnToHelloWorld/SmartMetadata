@@ -591,6 +591,28 @@ export async function generateOntologyDomainDraft(request: {
   };
 }
 
+/**
+ * Official generateOntologySparql: POST /v1/ontology/ai/sparql.
+ * Requires glossaries + question. The generated query is shown before
+ * it can be opened in the official query console.
+ */
+export async function generateOntologySparql(request: {
+  glossaries: string[];
+  question: string;
+}): Promise<{ query: string; explanation?: string; modelId?: string; generatedAt?: number }> {
+  const raw = await apiRequest<Record<string, unknown>>(`${AI_PATH}/sparql`, {
+    method: 'POST',
+    json: request,
+  });
+  const root = asRecord(raw) ?? {};
+  return {
+    query: asString(root.query) ?? '',
+    explanation: asString(root.explanation) || undefined,
+    modelId: asString(root.modelId) || undefined,
+    generatedAt: asNumber(root.generatedAt),
+  };
+}
+
 /* ------------------------------------------------------------------ */
 /* Reasoning explanations                                              */
 /* ------------------------------------------------------------------ */

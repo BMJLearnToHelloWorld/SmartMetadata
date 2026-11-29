@@ -94,6 +94,10 @@ export interface CreateOntologyChangeSetRequest {
   baseWorkingRevision?: number;
   operations?: OntologyChangeOperation[];
   owners?: { id: string; type: string }[];
+  /** Official CreateOntologyChangeSet.state; proposal Drafts use DRAFT. */
+  state?: OntologyChangeSetState;
+  /** Official CreateOntologyChangeSet.undoCursor; proposal Drafts use 1. */
+  undoCursor?: number;
 }
 
 export interface OntologyBulkTemplate {

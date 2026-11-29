@@ -555,14 +555,28 @@ describe('OntologyExplorerView', () => {
     expect(wrapper.find('[data-testid="ontology-studio-view-surface"]').isVisible()).toBe(false);
   });
 
-  it('adds the official AI tab only when rdf status reports aiEnabled', { timeout: 15000 }, async () => {
-    const wrapper = await mountAt('/governance/ontology', () =>
+  it('adds the official AI tab only when rdf status reports aiEnabled in glossary scope', { timeout: 15000 }, async () => {
+    const wrapper = await mountAt('/governance/ontology?scope=glossary:all', () =>
       stubFetch(undefined, undefined, { enabled: true, aiEnabled: true }),
     );
     expect(wrapper.find('[data-testid="mode-tab-ai"]').exists()).toBe(true);
     await wrapper.find('[data-testid="mode-tab-ai"]').trigger('click');
     await flushPromises();
     expect(wrapper.find('[data-testid="ontology-studio-ai-surface"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="ontology-ai-assistant"]').exists()).toBe(true);
+    expect(wrapper.text()).toContain('Select one glossary to scope AI proposals and authorization.');
+  });
+
+  it('hides the official AI tab on all-ontologies and native ontology scopes even when aiEnabled', { timeout: 15000 }, async () => {
+    const allOntologies = await mountAt('/governance/ontology', () =>
+      stubFetch(undefined, undefined, { enabled: true, aiEnabled: true }),
+    );
+    expect(allOntologies.find('[data-testid="mode-tab-ai"]').exists()).toBe(false);
+    allOntologies.unmount();
+    const native = await mountAt('/governance/ontology?ontology=o1', () =>
+      stubFetch(undefined, undefined, { enabled: true, aiEnabled: true }),
+    );
+    expect(native.find('[data-testid="mode-tab-ai"]').exists()).toBe(false);
   });
 
   it('opens review from official ?draft= without inventing a ?mode= query', { timeout: 15000 }, async () => {
