@@ -17,6 +17,8 @@ const enUS = {
     retry: 'Retry',
   },
   label: {
+    'new-ontology': 'New ontology',
+
     'all': 'All',
     'violation-plural': 'Violations',
     'version': 'Version',
@@ -1182,6 +1184,13 @@ const enUS = {
     tree: 'Tree',
   },
   message: {
+    'file-size-exceeded': 'File size exceeds maximum allowed size of {size}',
+    'native-ontology-import-lease-unavailable': 'The import draft is locked by another session. Retry when its edit lease is available.',
+    'ontology-class-lease-holder': 'This draft is locked by {holder}. Retry when their edit lease is available.',
+    'discard-your-changes': 'Discard your changes?',
+    'unsaved-change-in-page': 'You have unsaved changes. If you leave, all your progress will be lost.',
+    'ontology-class-attempt-pending': 'Finish or reconcile the current class creation before changing ontology or mode.',
+
     'shacl-violation-count': 'SHACL: {count} violations',
     'shacl-violation-count_zero': 'SHACL: {count} violations',
     'shacl-violation-count_two': 'SHACL: {count} violations',

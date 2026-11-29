@@ -78,9 +78,9 @@ export interface OntologyChangeSet {
   undoCursor?: number;
   ontology?: { id?: string; name?: string; fullyQualifiedName?: string };
   glossaries?: { id?: string; name?: string; displayName?: string; fullyQualifiedName?: string; type?: string }[];
-  applicationResult?: { results?: { message?: string }[] };
+  applicationResult?: { results?: { message?: string; status?: string }[] };
   baseWorkingRevision?: number;
-  sourcePack?: string;
+  sourcePack?: string | { packId?: string; version?: string; moduleIds?: string[] };
   owners?: { id?: string; name?: string; type?: string }[];
   version?: number;
   updatedAt?: number;

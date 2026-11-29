@@ -248,6 +248,18 @@ export async function getOntology(id: string): Promise<Ontology> {
   return mapped;
 }
 
+export async function getOntologyByName(name: string): Promise<Ontology> {
+  const raw = await apiRequest<Record<string, unknown>>(
+    `${ONTOLOGIES_PATH}/name/${encodeURIComponent(name)}`,
+    { query: { fields: 'owners,reviewers,publicationStatus,approvalRule' } },
+  );
+  const mapped = mapOntology(asRecord(raw) ?? {});
+  if (!mapped) {
+    throw new Error('Ontology-by-name response was missing id and name');
+  }
+  return mapped;
+}
+
 export async function createOntology(body: CreateOntologyRequest): Promise<Ontology> {
   const raw = await apiRequest<Record<string, unknown>>(ONTOLOGIES_PATH, {
     method: 'POST',

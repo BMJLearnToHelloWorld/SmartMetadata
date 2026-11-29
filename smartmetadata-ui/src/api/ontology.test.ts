@@ -12,6 +12,7 @@ import { persistSession } from '@/auth/token';
 import {
   createOntology,
   getOntology,
+  getOntologyByName,
   getOntologyConcept,
   getOntologyConceptBindings,
   getOntologyPackSample,
@@ -89,6 +90,20 @@ describe('ontology API', () => {
     expect(lastFetch().url).toContain('/api/v1/ontologies/o1');
     expect(lastFetch().url).toContain('fields=owners');
     expect(ontology.reviewers[0]?.name).toBe('bob');
+  });
+
+  
+  it('gets one ontology by name from GET /v1/ontologies/name/{encodedName}', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        jsonResponse({ id: 'o2', name: 'library name', iri: 'urn:example' }),
+      ),
+    );
+    const ontology = await getOntologyByName('library name');
+    expect(ontology.id).toBe('o2');
+    expect(lastFetch().url).toContain('/api/v1/ontologies/name/library%20name');
+    expect(lastFetch().url).toContain('fields=owners');
   });
 
   it('creates an ontology with the official required name + iri + namespace', async () => {

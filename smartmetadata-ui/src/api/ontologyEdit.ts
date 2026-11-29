@@ -176,8 +176,26 @@ function mapApplicationResult(raw: unknown): OntologyChangeSet['applicationResul
         return [];
       }
       const message = asString(row.message) || undefined;
-      return message ? [{ message }] : [];
+      const status = asString(row.status) || undefined;
+      return message || status ? [{ message, status }] : [];
     }),
+  };
+}
+
+
+function mapSourcePack(value: unknown): OntologyChangeSet['sourcePack'] {
+  if (typeof value === 'string') {
+    return value;
+  }
+  const rec = asRecord(value);
+  if (!rec) {
+    return undefined;
+  }
+  const moduleIds = rec.moduleIds;
+  return {
+    packId: asString(rec.packId),
+    version: asString(rec.version),
+    moduleIds: Array.isArray(moduleIds) ? moduleIds.map((id) => String(id)) : undefined,
   };
 }
 
@@ -213,7 +231,7 @@ function mapChangeSet(raw: Record<string, unknown>): OntologyChangeSet | null {
     glossaries: mapEntityRefs(raw.glossaries),
     applicationResult: mapApplicationResult(raw.applicationResult),
     baseWorkingRevision: asNumber(raw.baseWorkingRevision),
-    sourcePack: asString(raw.sourcePack) || undefined,
+    sourcePack: mapSourcePack(raw.sourcePack) || undefined,
     owners: mapEntityRefs(raw.owners),
     version: asNumber(raw.version),
     updatedAt: asNumber(raw.updatedAt),

@@ -17,6 +17,8 @@ const zhCN = {
     retry: '重试',
   },
   label: {
+    'new-ontology': '新本体',
+
     'violation-plural': '违规项',
     'version': '版本',
     'validation': '验证',
@@ -1181,6 +1183,13 @@ const zhCN = {
     tree: '树',
   },
   message: {
+    'file-size-exceeded': '文件大小超过允许的最大值 {size}',
+    'native-ontology-import-lease-unavailable': 'The import draft is locked by another session. Retry when its edit lease is available.',
+    'ontology-class-lease-holder': '此草稿已被 {holder} 锁定。请在其编辑锁释放后重试。',
+    'discard-your-changes': '放弃您的更改？',
+    'unsaved-change-in-page': '您有未保存的更改。如果离开，所有进度都将丢失。',
+    'ontology-class-attempt-pending': '请先完成或核对当前的类创建，再切换本体或模式。',
+
     'shacl-violation-count': 'SHACL：{count} 项违规',
     'shacl-violation-count_zero': 'SHACL：{count} 项违规',
     'shacl-violation-count_two': 'SHACL：{count} 项违规',

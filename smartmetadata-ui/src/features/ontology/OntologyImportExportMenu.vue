@@ -9,6 +9,7 @@
  * all-ontologies target picker, or the empty-catalog native import dialog.
  */
 import { computed, ref, watch } from 'vue';
+import { useOntologyDraftGuard } from '@/features/ontology/useOntologyDraftGuard';
 import { useI18n } from 'vue-i18n';
 import { Button, Modal, Select } from 'ant-design-vue';
 import { useEntityPermissions } from '@/composables/useEntityPermissions';
@@ -46,6 +47,7 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
+const guard = useOntologyDraftGuard();
 const isOpen = ref(false);
 const selectedOwner = ref<Ontology>();
 
@@ -76,7 +78,7 @@ function onTrigger(): void {
   if (props.kind === 'ontology') {
     emit('open');
   }
-  isOpen.value = true;
+  guard(() => { isOpen.value = true; });
 }
 
 function close(): void {

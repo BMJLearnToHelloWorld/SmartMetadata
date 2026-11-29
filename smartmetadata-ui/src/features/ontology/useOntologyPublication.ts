@@ -8,6 +8,10 @@
  *     http://www.apache.org/licenses/LICENSE-2.0
  */
 import { type Ref, computed, onBeforeUnmount, ref, watch } from 'vue';
+import { createTask } from '@/api/tasks';
+import { getEntityFeedLink } from '@/utils/entityLink';
+import { ontologyReviewTaskPath } from '@/features/ontology/ontologyNativeImport.utils';
+import { useRouter } from 'vue-router';
 import { ApiError } from '@/api/client';
 import { activateOntologyRelease, getOntologyState, getOntologyReleaseReview, patchOntology } from '@/api/ontologyEdit';
 import { captureOntologyRelease } from '@/api/ontologyEdit';
@@ -80,6 +84,7 @@ export function useOntologyPublication(
   userId: Ref<string>,
   showHistory = true,
 ) {
+  const router = useRouter();
   const scopeKey = computed(() => `${userId.value}:${ontologyId.value}`);
   let owner = '';
   const selectedId = ref<string>();
@@ -295,6 +300,37 @@ export function useOntologyPublication(
     }
   };
 
+
+  const submitReview = async (
+    attempt: Extract<PublicationReceipt, { operation: 'review' }>,
+  ) => {
+    const running: PublicationReceipt = { ...attempt, phase: 'running' };
+    storeReceipt(running, attempt, attempt);
+    let task: Awaited<ReturnType<typeof createTask>>;
+    try {
+      task = await createTask({
+        category: 'Approval',
+        type: 'RequestApproval',
+        about: getEntityFeedLink('ontologyRelease', attempt.release.fullyQualifiedName),
+      });
+      if (task.about?.id !== attempt.release.id || task.type !== 'RequestApproval') {
+        throw new Error('Created task does not match the release');
+      }
+    } catch (error) {
+      storeReceipt(
+        {
+          ...running,
+          phase: isDefinitiveWriteRejection(error) ? 'failed' : 'unknown',
+        },
+        running,
+        attempt,
+      );
+      throw error;
+    }
+    storeReceipt(null, running, attempt);
+    await router.push(ontologyReviewTaskPath(task));
+  };
+
   const captureCandidate = async (
     metadata: OntologyReleaseMetadata,
     intent: 'capture' | 'review',
@@ -335,10 +371,11 @@ export function useOntologyPublication(
         ontologyId: attempt.ontologyId,
         state: attempt.state,
         operation: 'review',
-        phase: 'running',
+        phase: 'failed',
         release: capturedIdentity(captured),
       };
       storeReceipt(reviewAttempt, attempt, attempt);
+      await submitReview(reviewAttempt);
       return captured;
     } catch (error) {
       storeReceipt(

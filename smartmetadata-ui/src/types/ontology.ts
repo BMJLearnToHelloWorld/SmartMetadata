@@ -219,4 +219,6 @@ export interface CreateOntologyRequest {
   namespace: string;
   displayName?: string;
   description?: string;
+  /** Official CreateOntology.owners; native import stamps the current user. */
+  owners?: { id: string; type: string }[];
 }

@@ -3,6 +3,7 @@
   Licensed under the Apache License, Version 2.0.
 -->
 <script setup lang="ts">
+import OntologyDraftProvider from '@/features/ontology/OntologyDraftProvider.vue';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
@@ -1307,6 +1308,8 @@ onMounted(() => {
 </script>
 
 <template>
+  <OntologyDraftProvider>
+
   <div data-testid="ontology-explorer" data-tour-step="ontology-studio" data-tour-page>
     <OntologyStudioHeader :modes="modeTabs" :mode="mode" @mode-change="onModeChange">
       <template #actions>
@@ -1699,4 +1702,5 @@ onMounted(() => {
       />
     </div>
   </div>
+  </OntologyDraftProvider>
 </template>
