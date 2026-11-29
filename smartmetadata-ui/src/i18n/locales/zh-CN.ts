@@ -6906,16 +6906,16 @@ const zhCN = {
       chooseWhichAssetsWorkflowCanActOn: '选择此工作流可以作用的资产。',
       closeWithoutSaving: '不保存并关闭',
       collectMetadataAsksRequiredGroup:
-        '{{group}} 是此处的必填字段。在设置之前，其中没有可询问的人，因此任务将转交给管理员。',
+        '{group} 是此处的必填字段。在设置之前，其中没有可询问的人，因此任务将转交给管理员。',
       collectMetadataAssigneesHint:
         '接收一项任务的人员，任务会列出仍为空的字段并说明条件未满足的情况。一切就绪后任务会自动完成。',
       collectMetadataFieldsHint:
         '该阶段要求的字段，在生命周期编辑器中设置；任务仅列出仍为空的字段。',
       collectMetadataRevisionAssigneesHint: '接收“修改并重新提交”任务的人员，附带评审人的意见。',
       collectMetadataRevisionRequestHint:
-        '当该阶段的审批被驳回时，要求这些人员修改 {{stage}} 中的资产，并附带评审人的意见。他们的下一次编辑将重新提交审批。',
+        '当该阶段的审批被驳回时，要求这些人员修改 {stage} 中的资产，并附带评审人的意见。他们的下一次编辑将重新提交审批。',
       collectMetadataRevisionResubmitHint:
-        '当该阶段的审批再次开始时，关闭 {{stage}} 的“修改并重新提交”任务。',
+        '当该阶段的审批再次开始时，关闭 {stage} 的“修改并重新提交”任务。',
       commitMessageTemplate: '提交信息模板',
       conditionAnd: '且',
       conditionBuilderSelectField: '选择字段',

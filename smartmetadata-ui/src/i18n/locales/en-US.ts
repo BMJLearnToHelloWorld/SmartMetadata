@@ -6992,7 +6992,7 @@ const enUS = {
       chooseWhichAssetsWorkflowCanActOn: 'Choose which assets this workflow can act on.',
       closeWithoutSaving: 'Close without saving',
       collectMetadataAsksRequiredGroup:
-        '{{group}} is a required field here. Until it is set there is nobody in it to ask, so the task goes to the admins.',
+        '{group} is a required field here. Until it is set there is nobody in it to ask, so the task goes to the admins.',
       collectMetadataAssigneesHint:
         'Who gets one task listing the fields still empty and saying when the conditions are not met. It completes itself once everything is in place.',
       collectMetadataFieldsHint:
@@ -7000,9 +7000,9 @@ const enUS = {
       collectMetadataRevisionAssigneesHint:
         'Who gets the Revise and resubmit task, with the reviewer\'s comment.',
       collectMetadataRevisionRequestHint:
-        'When the stage\'s approval is rejected, asks these people to revise the asset in {{stage}}, with the reviewer\'s comment. Their next edit resubmits it for approval.',
+        'When the stage\'s approval is rejected, asks these people to revise the asset in {stage}, with the reviewer\'s comment. Their next edit resubmits it for approval.',
       collectMetadataRevisionResubmitHint:
-        'Closes the Revise and resubmit task of {{stage}} when the stage\'s approval opens again.',
+        'Closes the Revise and resubmit task of {stage} when the stage\'s approval opens again.',
       commitMessageTemplate: 'Commit Message Template',
       conditionAnd: 'AND',
       conditionBuilderSelectField: 'Select field',
