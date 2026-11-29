@@ -14,7 +14,7 @@ import type { JsonPatchOp } from '@/admin/jsonPatch';
 import { getEncodedFqn } from '@/utils/fqnPaths';
 import { apiRequest } from './client';
 
-export const CLASSIFICATION_FIELDS = 'owners,reviewers,usageCount,termCount';
+export const CLASSIFICATION_FIELDS = 'owners,reviewers,usageCount,termCount,domains';
 
 export interface ListClassificationsQuery {
   limit?: number;
@@ -37,6 +37,7 @@ function mapClassification(raw: Record<string, unknown>): Classification | null 
     termCount: asNumber(raw.termCount),
     disabled: asBoolean(raw.disabled),
     owners: mapEntityRefs(raw.owners),
+    domains: mapEntityRefs(raw.domains),
   };
 }
 

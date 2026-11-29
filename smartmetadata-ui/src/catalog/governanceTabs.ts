@@ -60,23 +60,14 @@ export const GOVERNANCE_ENTITY_TABS: Record<GovernanceEntity, GovernanceTab[]> =
     { key: 'custom_properties', labelKey: 'asset.tabs.customProperties', supported: true },
     { key: 'data_observability', labelKey: 'asset.tabs.dataObservability', supported: true },
   ],
-  classification: [
-    { key: 'tags', labelKey: 'governance.classifications.tagsTab', supported: true },
-    {
-      key: 'disable',
-      labelKey: 'governance.classifications.disableTab',
-      supported: false,
-      residualReason: 'No disable or delete endpoint exists for classifications.',
-    },
-  ],
+  // Official ClassificationDetails has no tab IA. Disable is a
+  // field/action on the classification and its tags, not a tab.
+  classification: [],
   tag: [
-    { key: 'details', labelKey: 'terms.detailsTab', supported: true },
-    {
-      key: 'disable',
-      labelKey: 'governance.classifications.disableTab',
-      supported: false,
-      residualReason: 'No disable or delete endpoint exists for tags.',
-    },
+    { key: 'overview', labelKey: 'asset.tabs.overview', supported: true },
+    { key: 'assets', labelKey: 'asset.tabs.assets', supported: true },
+    { key: 'activity_feed', labelKey: 'asset.tabs.activityFeed', supported: true },
+    { key: 'data_observability', labelKey: 'asset.tabs.dataObservability', supported: true },
   ],
   domain: [
     { key: 'assets', labelKey: 'governance.domains.assetsTab', supported: true },

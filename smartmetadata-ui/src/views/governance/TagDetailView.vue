@@ -6,6 +6,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
+import { useOfficialTagTab } from '@/composables/useOfficialTagTab';
 import { Button, Descriptions, Empty, Form, Input, message } from 'ant-design-vue';
 import SmRichTextEditor from '@/components/shared/SmRichTextEditor.vue';
 import EntityDescriptionCell from '@/components/shared/EntityDescriptionCell.vue';
@@ -65,7 +66,7 @@ const tag = ref<ClassificationTag | null>(null);
 const isEditable = computed(
   () => !!tag.value && tag.value.disabled !== true && tag.value.deleted !== true,
 );
-const activeTab = ref('overview');
+const { activeTab } = useOfficialTagTab();
 const activity = ref<ActivityEvent[]>([]);
 const conversations = ref<Conversation[]>([]);
 const collaborationError = ref('');

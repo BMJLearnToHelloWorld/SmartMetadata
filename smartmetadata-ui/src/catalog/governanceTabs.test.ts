@@ -12,8 +12,13 @@ import {
 } from './governanceTabs';
 
 describe('governanceTabs', () => {
-  it('covers every governance entity with at least one supported tab', () => {
+  it('covers every tabbed governance entity with at least one supported tab', () => {
     for (const entity of Object.keys(GOVERNANCE_ENTITY_TABS)) {
+      if (entity === 'classification') {
+        // Official ClassificationDetails is a header + tags table, not tabs.
+        expect(governanceTabsFor('classification')).toEqual([]);
+        continue;
+      }
       const tabs = governanceTabsFor(entity as keyof typeof GOVERNANCE_ENTITY_TABS);
       expect(tabs.length).toBeGreaterThan(0);
       expect(supportedGovernanceTabs(entity as keyof typeof GOVERNANCE_ENTITY_TABS).length).toBeGreaterThan(0);
@@ -40,6 +45,20 @@ describe('governanceTabs', () => {
       'activity_feed',
     ]);
     expect(residualGovernanceTabs('glossary')).toEqual([]);
+  });
+
+  it('uses official tag tabs and has no invented disable tabs', () => {
+    expect(supportedGovernanceTabs('tag').map((tab) => tab.key)).toEqual([
+      'overview',
+      'assets',
+      'activity_feed',
+      'data_observability',
+    ]);
+    expect(residualGovernanceTabs('tag')).toEqual([]);
+    expect(governanceTabsFor('classification')).toEqual([]);
+    for (const tabs of Object.values(GOVERNANCE_ENTITY_TABS)) {
+      expect(tabs.map((tab) => tab.key)).not.toContain('disable');
+    }
   });
 
   it('keeps metric detail supported and version detail residual', () => {

@@ -82,7 +82,7 @@ const TeamDetailView = () => import('@/views/admin/TeamDetailView.vue');
 const UserDetailView = () => import('@/views/admin/UserDetailView.vue');
 const UsersListView = () => import('@/views/admin/UsersListView.vue');
 const ClassificationDetailView = () => import('@/views/governance/ClassificationDetailView.vue');
-const ClassificationsListView = () => import('@/views/governance/ClassificationsListView.vue');
+const TagsPageView = () => import('@/views/governance/TagsPageView.vue');
 const DataProductDetailView = () => import('@/views/governance/DataProductDetailView.vue');
 const DataProductsListView = () => import('@/views/governance/DataProductsListView.vue');
 const DomainDetailView = () => import('@/views/governance/DomainDetailView.vue');
@@ -559,13 +559,10 @@ export const router = createRouter({
           component: GlossaryTermDetailView,
           props: true,
         },
-        // G-08 (visual comparison): official TAGS '/tags'.
-        {
-          path: 'governance/classifications',
-          name: 'governance-classifications',
-          component: ClassificationsListView,
-          alias: 'tags',
-        },
+        // Official TagsPage at '/tags' (ClassificationRouter). The
+        // leftover product table path redirects here.
+        { path: 'tags', name: 'governance-classifications', component: TagsPageView },
+        { path: 'governance/classifications', redirect: { name: 'governance-classifications' } },
         {
           path: 'governance/classifications/:id',
           name: 'governance-classification',
@@ -702,7 +699,7 @@ export const router = createRouter({
         {
           path: 'tags/:fqn',
           name: 'classification-official',
-          component: OfficialFqnEntityView,
+          component: TagsPageView,
           props: true,
           meta: { officialFqnKind: 'classification' },
         },

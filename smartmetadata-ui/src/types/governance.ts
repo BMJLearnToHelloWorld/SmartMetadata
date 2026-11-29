@@ -109,6 +109,7 @@ export interface Classification {
   termCount?: number;
   disabled?: boolean;
   owners: EntityRef[];
+  domains?: EntityRef[];
 }
 
 export interface CreateClassificationRequest {
@@ -116,6 +117,8 @@ export interface CreateClassificationRequest {
   description: string;
   displayName?: string;
   mutuallyExclusive?: boolean;
+  owners?: import('@/types/api').EntityRef[];
+  domains?: string[];
 }
 
 export interface ClassificationTag {

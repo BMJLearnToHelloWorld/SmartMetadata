@@ -618,6 +618,7 @@ describe('settings sections faces', () => {
     ['/governance/terms/t1/versions/0.3', 'glossary-term-version', { id: 't1', version: '0.3' }],
     ['/governance/terms/t1/versions/0.3/overview', 'glossary-term-version-tab', { id: 't1', version: '0.3', tab: 'overview' }],
     ['/glossary/add', 'governance-glossaries', {}],
+    ['/governance/classifications', 'governance-classifications', {}],
     ['/workflows/w1', 'workflow-detail', { fqn: 'w1', tab: 'workflow' }],
   ];
   it.each(redirectCases)('redirects %s to %s', (path, name, params) => {
