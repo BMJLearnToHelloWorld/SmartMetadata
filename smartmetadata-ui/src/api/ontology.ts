@@ -117,6 +117,7 @@ function mapOntology(raw: Record<string, unknown>): Ontology | null {
     namespace: asString(raw.namespace) || undefined,
     layer: asString(raw.layer) || undefined,
     publicationStatus: mapPublicationStatus(raw.publicationStatus),
+    approvalRule: (asString(raw.approvalRule) as Ontology['approvalRule']) || undefined,
     deleted: asBoolean(raw.deleted) ?? undefined,
   };
 }
@@ -238,7 +239,7 @@ export function listOntologies(query: ListOntologiesQuery = {}): Promise<Paged<O
 export async function getOntology(id: string): Promise<Ontology> {
   const raw = await apiRequest<Record<string, unknown>>(
     `${ONTOLOGIES_PATH}/${encodeURIComponent(id)}`,
-    { query: { fields: 'owners,reviewers,publicationStatus' } },
+    { query: { fields: 'owners,reviewers,publicationStatus,approvalRule' } },
   );
   const mapped = mapOntology(asRecord(raw) ?? {});
   if (!mapped) {
@@ -363,6 +364,18 @@ function mapOntologyRelease(raw: Record<string, unknown>): OntologyRelease | nul
     entityStatus: asString(raw.entityStatus) || undefined,
     owners: mapEntityRefs(raw.owners),
     reviewers: mapEntityRefs(raw.reviewers),
+    contentDigest: asString(raw.contentDigest) || undefined,
+    releaseRevision: asNumber(raw.releaseRevision),
+    sourceWorkingRevision: asNumber(raw.sourceWorkingRevision),
+    baseReleaseId: asString(raw.baseReleaseId) || undefined,
+    reviewAuthor: asString(raw.reviewAuthor) || undefined,
+    reviewTask: asString(raw.reviewTask) || undefined,
+    version: asNumber(raw.version),
+    changeSummary: (() => {
+      const rec = asRecord(raw.changeSummary);
+      if (!rec) return undefined;
+      return { added: asNumber(rec.added) ?? 0, changed: asNumber(rec.changed) ?? 0, deprecated: asNumber(rec.deprecated), removed: asNumber(rec.removed) ?? 0 };
+    })(),
   };
 }
 

@@ -30,6 +30,7 @@ export interface Ontology {
   namespace?: string;
   layer?: string;
   publicationStatus?: OntologyPublicationStatus;
+  approvalRule?: 'AllReviewers' | 'AnyReviewer';
   deleted?: boolean;
 }
 
@@ -159,6 +160,14 @@ export interface OntologyRelease {
   entityStatus?: string;
   owners: EntityRef[];
   reviewers: EntityRef[];
+  contentDigest?: string;
+  releaseRevision?: number;
+  sourceWorkingRevision?: number;
+  baseReleaseId?: string;
+  changeSummary?: { added: number; changed: number; deprecated?: number; removed: number };
+  reviewAuthor?: string;
+  reviewTask?: string;
+  version?: number;
 }
 
 /** Library pack module (openmetadata-spec type/ontologyPackModule.json). */

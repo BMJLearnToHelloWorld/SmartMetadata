@@ -9,6 +9,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { Button, Card, Empty, Form, Input, Radio, Select, Space, Typography, message } from 'ant-design-vue';
 import FormModal from '@/components/shared/FormModal.vue';
 import OntologyStudioHeader from '@/features/ontology/OntologyStudioHeader.vue';
+import OntologyImportExportMenu from '@/features/ontology/OntologyImportExportMenu.vue';
 import OntologyPublicationModal from '@/features/ontology/OntologyPublicationModal.vue';
 import OntologyVersionChip from '@/features/ontology/OntologyVersionChip.vue';
 import { useOntologyUnpublishedCount } from '@/features/ontology/useOntologyUnpublishedCount';
@@ -569,6 +570,10 @@ const selectedGlossary = computed(() => {
   const id = scope.value.kind === 'glossaries' ? scope.value.glossaryId : undefined;
   return id ? glossaries.value.find((item) => item.id === id) : undefined;
 });
+const isCatalogEmpty = computed(() => !scopesLoading.value && ontologies.value.length === 0);
+const termCount = computed(() => (graphData.value ? String(graphData.value.nodes.length) : '0'));
+const relationCount = computed(() => (graphData.value ? String(graphData.value.edges.length) : '0'));
+
 const isSingleGlossaryScope = computed(
   () => scope.value.kind === 'glossaries' && Boolean(scope.value.glossaryId),
 );
@@ -1305,6 +1310,31 @@ onMounted(() => {
   <div data-testid="ontology-explorer" data-tour-step="ontology-studio" data-tour-page>
     <OntologyStudioHeader :modes="modeTabs" :mode="mode" @mode-change="onModeChange">
       <template #actions>
+        <OntologyImportExportMenu
+          v-if="isNativeOntology && ontology"
+          kind="ontology"
+          :ontology="ontology"
+          :can-import="canEditNativeOntology"
+          @applied="onPublicationPublished"
+          @open="onModeChange('view')"
+        />
+        <OntologyImportExportMenu
+          v-else-if="isAllOntologies"
+          kind="allOntologies"
+          :is-catalog-empty="isCatalogEmpty"
+          :ontologies="ontologies"
+          @applied="onPublicationPublished"
+        />
+        <OntologyImportExportMenu
+          v-else-if="isGlossaryScope"
+          kind="glossary"
+          :glossary="selectedGlossary"
+          :glossaries="glossaries"
+          :is-admin-user="Boolean(permissionStore.isAdminUser)"
+          :relation-count="relationCount"
+          :term-count="termCount"
+        />
+
         <OntologyVersionChip
           v-if="ontology && showPublicationTrigger"
           :status="selectedPublicationStatus"

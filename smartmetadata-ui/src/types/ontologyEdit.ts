@@ -223,33 +223,13 @@ export interface OntologyState {
   activationRevision?: number;
 }
 
-export interface OntologyReleaseReviewAssignee {
-  user?: string;
-  team?: string;
-  vote?: string;
-  votedAt?: number;
-  reason?: string;
-}
-
-export interface OntologyReleaseReview {
-  release?: { id?: string; name?: string };
-  ontology?: { id?: string; name?: string };
-  task?: { id?: string; name?: string };
-  taskId?: string;
-  requester?: string;
-  approvalRule?: Record<string, unknown>;
-  status?: string;
-  assignees: OntologyReleaseReviewAssignee[];
-  latestDecision?: { vote?: string; reason?: string; by?: string };
-  callerCanVote?: boolean;
-  callerCompletesRule?: boolean;
-}
-
-export interface OntologyReleaseValidation {
-  valid?: boolean;
-  errors?: { message?: string; path?: string }[];
-  warnings?: { message?: string; path?: string }[];
-}
+export type {
+  OntologyReleaseReview,
+  OntologyReleaseReviewAssignee,
+  OntologyReleaseReviewDecision,
+  OntologyReleaseReviewVote,
+  OntologyReleaseValidation,
+} from './ontologyPublication';
 
 export interface CreateOntologyConceptRequest {
   name: string;

@@ -213,17 +213,17 @@ describe('ontologyEdit API', () => {
     expect(bodyOf(lastFetch().init).expectedWorkingRevision).toBe(12);
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => jsonResponse({ data: [{ release: { id: 'rel-1', name: 'v1.2.0' }, ontology: { id: 'o1' }, taskId: 't1', status: 'OPEN', assignees: [], callerCanVote: true, callerCompletesRule: false }] })),
+      vi.fn(async () => jsonResponse({ data: [{ release: { id: 'rel-1', type: 'ontologyRelease', name: 'v1.2.0' }, ontology: { id: 'o1', type: 'ontology' }, task: { id: 'task-1', type: 'task' }, taskId: 'TASK-00001', status: 'Approved', approvalRule: 'AnyReviewer', assignees: [], callerCanVote: true, callerCompletesRule: false }] })),
     );
     const reviews = await listOntologyReleaseReviews('assigned');
     expect(reviews).toHaveLength(1);
     expect(lastFetch().url).toContain('/api/v1/ontologies/reviews?view=assigned');
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => jsonResponse({ release: { id: 'rel-1' }, status: 'OPEN', assignees: [{ user: 'amy', vote: 'APPROVE' }], callerCanVote: true, callerCompletesRule: false })),
+      vi.fn(async () => jsonResponse({ release: { id: 'rel-1', type: 'ontologyRelease', name: 'v1.2.0' }, ontology: { id: 'o1', type: 'ontology', name: 'Sales' }, task: { id: 'task-1', type: 'task' }, taskId: 'TASK-00001', status: 'In Review', approvalRule: 'AnyReviewer', assignees: [{ assignee: { id: 'amy', type: 'user', name: 'amy' }, status: 'Approved', vote: { assignee: { id: 'amy', type: 'user', name: 'amy' }, voter: { id: 'amy', type: 'user', name: 'amy' }, decision: 'Approved', timestamp: 1 } }], callerCanVote: true, callerCompletesRule: false })),
     );
     const review = await getOntologyReleaseReview('rel-1');
-    expect(review.assignees[0]?.vote).toBe('APPROVE');
+    expect(review.assignees[0]?.vote?.decision).toBe('Approved');
     expect(lastFetch().url).toContain('/api/v1/ontologyReleases/rel-1/review');
   });
 

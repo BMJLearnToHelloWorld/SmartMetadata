@@ -175,11 +175,14 @@ onMounted(() => {
       </Form>
       <div v-if="validation" data-testid="ontology-release-validation">
         <Typography.Text :type="validation.valid ? 'success' : 'danger'">
-          {{ t('ontology.edit.validationSummary', { valid: validation.valid ? t('ontology.edit.validYes') : t('ontology.edit.validNo'), errors: validation.errors?.length ?? 0, warnings: validation.warnings?.length ?? 0 }) }}
+          {{ t('ontology.edit.validationSummary', { valid: validation.valid ? t('ontology.edit.validYes') : t('ontology.edit.validNo'), errors: (validation.shacl?.violationCount ?? 0) + (validation.structure?.violationCount ?? 0), warnings: validation.shacl?.warningCount ?? 0 }) }}
         </Typography.Text>
         <ul>
-          <li v-for="(issue, index) in [...(validation.errors ?? []), ...(validation.warnings ?? [])]" :key="index">
-            {{ issue.message ?? '' }} ({{ issue.path ?? '' }})
+          <li v-for="(finding, index) in validation.shacl?.findings ?? []" :key="'shacl-' + index">
+            {{ finding.message ?? '' }} ({{ finding.focusIri ?? finding.shapeIri ?? '' }})
+          </li>
+          <li v-for="(item, index) in validation.structure?.violations ?? []" :key="'structure-' + index">
+            {{ item.violation?.message ?? '' }} ({{ item.violation?.path ?? '' }})
           </li>
         </ul>
       </div>

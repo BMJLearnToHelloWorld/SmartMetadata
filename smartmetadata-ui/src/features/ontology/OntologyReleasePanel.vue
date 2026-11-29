@@ -3,23 +3,31 @@
   Licensed under the Apache License, Version 2.0.
 -->
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue';
+/**
+ * Official OntologyReleasePanel depth: publication stages hook, SHACL
+ * validation, history, reviewers, version editor, and capture / request-review
+ * / activate actions. Receipts and recovery follow official sessionStorage.
+ */
+import { computed, ref, toRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { Button, Input, Select, Typography, message } from 'ant-design-vue';
-import { listOntologyReleases } from '@/api/ontology';
-import {
-  activateOntologyRelease,
-  captureOntologyRelease,
-  getOntologyState,
-} from '@/api/ontologyEdit';
-import type { Ontology, OntologyRelease } from '@/types/ontology';
-import type { OntologyState } from '@/types/ontologyEdit';
-import { stageLabelKey, type PublicationTab } from './ontologyPublication';
+import { Button, Typography, message } from 'ant-design-vue';
+import type { Ontology } from '@/types/ontology';
+import { VersionBump } from '@/types/ontologyPublication';
+import type { PublicationTab } from './ontologyPublication';
+import { stageLabelKey } from './ontologyPublication';
+import { useOntologyPublication } from './useOntologyPublication';
+import { deriveReleasePanelView } from './OntologyReleasePanel.utils';
+import OntologyVersionEditor from './OntologyVersionEditor.vue';
+import OntologyReleaseHistory from './OntologyReleaseHistory.vue';
+import OntologyReleaseValidation from './OntologyReleaseValidation.vue';
+import OntologyReleaseReviewers from './OntologyReleaseReviewers.vue';
+import type { ReviewSettings } from './useOntologyPublication.types';
 
 const props = defineProps<{
   canEdit: boolean;
   ontology: Ontology;
   view: PublicationTab;
+  userId?: string;
 }>();
 
 const emit = defineEmits<{
@@ -28,197 +36,179 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
-const state = ref<OntologyState | null>(null);
-const releases = ref<OntologyRelease[]>([]);
-const versionBump = ref('minor');
-const releaseNotes = ref('');
-const busy = ref('');
-const errorMessage = ref('');
+const ontologyId = computed(() => props.ontology.id);
+const canEditRef = computed(() => props.canEdit);
+const userId = computed(() => props.userId ?? '');
+const publication = useOntologyPublication(ontologyId, canEditRef, userId, true);
+const bump = ref<VersionBump>(VersionBump.Minor);
+const notes = ref('');
 
-const latest = computed(() => props.ontology.publicationStatus?.latest);
-const activeId = computed(() => state.value?.activeReleaseId || props.ontology.publicationStatus?.active?.releaseId);
-const publishReleaseId = computed(() => {
-  const latestId = latest.value?.releaseId;
-  if (latestId && latestId !== activeId.value) {
-    return latestId;
-  }
-  return releases.value.find((item) => item.id !== activeId.value)?.id;
-});
-const canPublish = computed(
-  () => props.canEdit && Boolean(publishReleaseId.value) && state.value?.activationRevision !== undefined,
+const panelView = computed(() =>
+  deriveReleasePanelView(publication.current.value, {
+    canEdit: props.canEdit,
+    canWrite: publication.canWrite.value,
+    userId: props.userId,
+  }),
 );
+
+const currentStage = computed(() => (panelView.value.kind === 'ready' ? panelView.value.value : undefined));
 const stageText = computed(() => {
-  const key = stageLabelKey(latest.value?.stage);
-  return key ? t(key) : (latest.value?.stage ?? '');
+  const stage = currentStage.value?.stage;
+  const key = stageLabelKey(stage);
+  return key ? t(key) : (stage ?? '');
 });
 
-async function load(): Promise<void> {
-  errorMessage.value = '';
+watch(
+  () => publication.receipt.value,
+  (receipt) => {
+    if (receipt.kind === 'ready' && receipt.value?.phase === 'conflict') {
+      void message.warning(t('message.ontology-publication-storage-unavailable'));
+    }
+  },
+);
+
+async function onCapture(): Promise<void> {
   try {
-    const [nextState, page] = await Promise.all([
-      getOntologyState(props.ontology.id),
-      listOntologyReleases({ ontologyId: props.ontology.id, limit: 50 }),
-    ]);
-    state.value = nextState;
-    releases.value = page.data;
+    await publication.capture({ versionBump: bump.value, releaseNotes: notes.value || undefined });
+    emit('published');
   } catch (error) {
-    errorMessage.value = error instanceof Error ? error.message : t('server.unexpected-error');
+    void message.error(error instanceof Error ? error.message : t('server.unexpected-error'));
   }
 }
 
-async function onCapture(): Promise<void> {
-  if (!props.canEdit || state.value?.workingRevision === undefined) {
-    return;
-  }
-  busy.value = 'capture';
-  errorMessage.value = '';
+async function onRequestReview(): Promise<void> {
   try {
-    const fresh = await getOntologyState(props.ontology.id);
-    state.value = fresh;
-    if (fresh.workingRevision === undefined) {
-      throw new Error(t('ontology.edit.noWorkingRevision'));
-    }
-    await captureOntologyRelease(props.ontology.id, {
-      expectedWorkingRevision: fresh.workingRevision,
-      versionBump: versionBump.value,
-      releaseNotes: releaseNotes.value || undefined,
+    await publication.captureAndRequestApproval({
+      versionBump: bump.value,
+      releaseNotes: notes.value || undefined,
     });
-    message.success(t('ontology.edit.releaseCaptured'));
-    await load();
     emit('published');
   } catch (error) {
-    errorMessage.value = error instanceof Error ? error.message : t('server.unexpected-error');
-  } finally {
-    busy.value = '';
+    void message.error(error instanceof Error ? error.message : t('server.unexpected-error'));
   }
 }
 
 async function onPublish(): Promise<void> {
-  const releaseId = publishReleaseId.value;
-  if (!canPublish.value || !releaseId || state.value?.activationRevision === undefined) {
-    return;
-  }
-  busy.value = 'publish';
-  errorMessage.value = '';
   try {
-    const fresh = await getOntologyState(props.ontology.id);
-    state.value = fresh;
-    if (fresh.activationRevision === undefined) {
-      throw new Error(t('ontology.edit.noActivationRevision'));
-    }
-    await activateOntologyRelease(props.ontology.id, {
-      releaseId,
-      expectedActivationRevision: fresh.activationRevision,
-    });
-    message.success(t('label.published'));
-    await load();
+    await publication.activate();
     emit('published');
   } catch (error) {
-    errorMessage.value = error instanceof Error ? error.message : t('server.unexpected-error');
-  } finally {
-    busy.value = '';
+    void message.error(error instanceof Error ? error.message : t('server.unexpected-error'));
   }
 }
 
-watch(
-  () => props.ontology.id,
-  () => {
-    state.value = null;
-    releases.value = [];
-    releaseNotes.value = '';
-    void load();
-  },
-);
+async function onSaveSettings(settings: ReviewSettings): Promise<void> {
+  const outcome = await publication.updateReviewSettings(settings);
+  if (outcome.kind !== 'saved') {
+    void message.warning(t('message.ontology-review-settings-unavailable'));
+  }
+}
 
-onMounted(() => {
-  void load();
-});
+const selectedReleaseId = computed(() => publication.releaseId.value);
+const showCapture = computed(() => !currentStage.value || currentStage.value.stage === 'Draft');
+const showRequestReview = computed(() => currentStage.value?.canRequestReview === true);
+const showPublish = computed(
+  () => currentStage.value?.stage === 'Approved' || currentStage.value?.stage === 'InReview' || currentStage.value?.stage === 'Published',
+);
 </script>
 
 <template>
-  <div class="ontology-release-panel" data-testid="ontology-release-panel">
-    <Typography.Text v-if="errorMessage" type="danger">{{ errorMessage }}</Typography.Text>
-    <Typography.Text v-if="stageText" data-testid="ontology-release-stage">{{ stageText }}</Typography.Text>
-
-    <template v-if="view === 'changes'">
-      <Input
-        v-model:value="releaseNotes"
-        :aria-label="t('ontology.edit.releaseNotes')"
-        data-testid="ontology-publication-notes"
-      />
-      <div class="ontology-release-panel__actions">
-        <Select v-model:value="versionBump" style="width: 120px" data-testid="ontology-publication-bump">
-          <Select.Option value="major">major</Select.Option>
-          <Select.Option value="minor">minor</Select.Option>
-          <Select.Option value="patch">patch</Select.Option>
-        </Select>
-        <Button
-          :disabled="!canEdit || state?.workingRevision === undefined"
-          :loading="busy === 'capture'"
-          data-testid="ontology-publication-capture"
-          @click="onCapture"
-        >
-          {{ t('ontology.edit.captureRelease') }}
-        </Button>
-        <Button
-          type="primary"
-          :disabled="!canPublish"
-          :loading="busy === 'publish'"
-          data-testid="ontology-publish-release"
-          @click="onPublish"
-        >
-          {{ t('label.publish') }}
+  <section data-testid="ontology-release-panel" class="release-panel">
+    <div v-if="publication.current.value.kind === 'loading'">{{ t('label.loading') }}</div>
+    <div v-else-if="publication.current.value.kind === 'unavailable'">
+      {{ t('message.ontology-review-unavailable') }}
+      <Button size="small" @click="publication.refresh">{{ t('label.retry') }}</Button>
+    </div>
+    <template v-else>
+      <div v-if="publication.receipt.value.kind === 'ready' && publication.receipt.value.value" class="recovery">
+        <Button data-testid="ontology-recovery-action" size="small" @click="publication.retryRecovery">
+          {{ t('label.retry') }}
         </Button>
       </div>
-    </template>
+      <div v-if="currentStage" class="stage-row">
+        <span data-testid="ontology-release-stage">{{ stageText }}</span>
+        <span v-if="currentStage.unpublishedChanges">
+          {{ t('label.unpublished-changes') }}: {{ currentStage.unpublishedChanges }}
+        </span>
+      </div>
+      <p
+        v-if="currentStage?.stage === 'ChangesRequested' && currentStage.rejection"
+        data-testid="ontology-rejection-reason"
+      >
+        {{ currentStage.rejection.actor }}: {{ currentStage.rejection.reason }}
+      </p>
+      <Button
+        v-if="currentStage && 'task' in currentStage && currentStage.task"
+        data-testid="ontology-open-task"
+        size="small"
+        @click="emit('openTask', currentStage.task.label)"
+      >
+        {{ t('label.open-task') }}
+      </Button>
 
-    <ul v-else class="ontology-release-panel__history">
-      <li v-for="release in releases" :key="release.id">
-        <button
-          type="button"
-          :data-testid="`ontology-release-select-${release.id}`"
-        >
-          {{ release.semanticVersion || release.displayName || release.name }}
-          <span v-if="release.id === activeId">{{ t('label.active') }}</span>
-        </button>
-      </li>
-    </ul>
-  </div>
+      <template v-if="view === 'changes' || showCapture">
+        <OntologyVersionEditor
+          :base-version="publication.latestVersioned.value.data?.semanticVersion"
+          :bump="bump"
+          :notes="notes"
+          :is-disabled="!canEdit || publication.isBusy.value"
+          @update:bump="(value) => (bump = value)"
+          @update:notes="(value) => (notes = value)"
+        />
+        <div class="actions">
+          <Button
+            data-testid="ontology-capture-release"
+            :loading="publication.isBusy.value"
+            :disabled="!canEdit"
+            @click="onCapture"
+          >
+            {{ t('label.capture-release') }}
+          </Button>
+          <Button
+            v-if="showRequestReview"
+            data-testid="ontology-request-review"
+            :disabled="!canEdit"
+            @click="onRequestReview"
+          >
+            {{ t('label.publish') }}
+          </Button>
+          <Button
+            v-if="showPublish"
+            type="primary"
+            data-testid="ontology-publish-release"
+            :disabled="currentStage?.stage !== 'Approved' || !canEdit"
+            @click="onPublish"
+          >
+            {{ t('label.publish') }}
+          </Button>
+        </div>
+      </template>
+
+      <OntologyReleaseReviewers
+        v-if="currentStage"
+        :settings="currentStage.settings"
+        :can-edit="currentStage.canEditSettings"
+        :assignees="currentStage.assignees"
+        @save="onSaveSettings"
+      />
+      <OntologyReleaseValidation :release-id="selectedReleaseId" />
+      <OntologyReleaseHistory
+        :releases="publication.history.value.data"
+        :selected-id="selectedReleaseId"
+        :active-release-id="publication.activeReleaseId.value"
+        :is-loading="publication.history.value.isPending"
+        :is-error="publication.history.value.isError"
+        :has-more="Boolean(publication.history.value.after)"
+        :loading-more="publication.history.value.isFetchingMore"
+        @select="publication.setSelectedId"
+        @retry="publication.refresh"
+        @load-more="publication.loadMoreHistory"
+      />
+    </template>
+  </section>
 </template>
 
 <style scoped>
-.ontology-release-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.ontology-release-panel__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.ontology-release-panel__history {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.ontology-release-panel__history button {
-  display: flex;
-  width: 100%;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 8px 12px;
-  text-align: left;
-  border: 1px solid var(--sm-border-secondary);
-  border-radius: var(--sm-border-radius);
-  background: var(--sm-bg-container);
-  color: var(--sm-text-primary);
-  cursor: pointer;
-}
+.release-panel { display: flex; flex-direction: column; gap: 12px; }
+.actions, .stage-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 </style>
