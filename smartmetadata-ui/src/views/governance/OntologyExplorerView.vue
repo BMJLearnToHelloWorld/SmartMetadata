@@ -48,11 +48,9 @@ import {
   getOntology,
   getOntologyConcept,
   getOntologyConceptBindings,
-  getOntologyPackSample,
   listOntologyAxioms,
   listOntologyConcepts,
   listOntologyProperties,
-  listOntologyPacks,
   listOntologyReleases,
 } from '@/api/ontology';
 import { getGlossaryTerm, getGlossaryTermAssets, getGlossaryTermsByIds, getOntologyDataGraph, getOntologySummary } from '@/api/glossaryTerms';
@@ -62,8 +60,6 @@ import type {
   OntologyAxiom,
   OntologyConcept,
   OntologyConceptBinding,
-  OntologyPack,
-  OntologyPackSample,
   OntologyProperty,
   OntologyRelease,
 } from '@/types/ontology';
@@ -243,10 +239,6 @@ const conceptDetailLoading = ref(false);
 const conceptBindings = ref<OntologyConceptBinding[]>([]);
 const axioms = ref<OntologyAxiom[]>([]);
 const releases = ref<OntologyRelease[]>([]);
-const packs = ref<OntologyPack[]>([]);
-const packsError = ref('');
-const sampleByPack = ref<Record<string, OntologyPackSample>>({});
-const samplingPack = ref<string | null>(null);
 
 /**
  * E-D6 gate (ADR:2026-11-08-ontology-browser-studio-gate): the official
@@ -831,34 +823,6 @@ function openConceptRef(ref: EntityRef): void {
   }
 }
 
-async function loadPacks(): Promise<void> {
-  try {
-    packs.value = await listOntologyPacks();
-    packsError.value = '';
-  } catch (error) {
-    packs.value = [];
-    packsError.value = error instanceof Error ? error.message : t('crud.loadFailed');
-  }
-}
-
-async function onSamplePack(pack: OntologyPack): Promise<void> {
-  const moduleIds = pack.modules.map((item) => item.id ?? item.name).filter(Boolean);
-  if (!pack.id && !pack.name) {
-    return;
-  }
-  samplingPack.value = pack.name;
-  try {
-    sampleByPack.value = {
-      ...sampleByPack.value,
-      [pack.name]: await getOntologyPackSample(pack.id ?? pack.name, moduleIds),
-    };
-  } catch (error) {
-    message.error(error instanceof Error ? error.message : t('crud.loadFailed'));
-  } finally {
-    samplingPack.value = null;
-  }
-}
-
 let graphLoadToken = 0;
 
 async function applyScope(next: OntologyBrowserScope, options: { updateRoute?: boolean } = {}): Promise<void> {
@@ -1311,7 +1275,6 @@ onMounted(() => {
     await loadScopes();
     await applyScope(parseScopeFromRoute(), { updateRoute: false });
   })();
-  void loadPacks();
   void loadStudioGate();
   void loadCreateGate();
 });
