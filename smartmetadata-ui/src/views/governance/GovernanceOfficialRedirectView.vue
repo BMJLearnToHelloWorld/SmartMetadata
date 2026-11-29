@@ -6,10 +6,11 @@
 /**
  * Compatibility resolver for leftover product :id paths official no
  * longer has: `/governance/glossaries/:id`, `/governance/classifications/:id`,
- * `/governance/terms/:id`, and `/governance/tags/:id`. Official go-forward
- * is `/glossary/:fqn`, `/tags/:fqn`, and `/tag/:fqn`. A UUID is looked
- * up so old links replace onto the official FQN page instead of keeping
- * a second live IA.
+ * `/governance/terms/:id`, `/governance/tags/:id`, and leftover
+ * classification / tag version paths. Official go-forward is
+ * `/glossary/:fqn`, `/tags/:fqn`, `/tag/:fqn`, and classification
+ * versions at `/tags/:fqn/versions/:version`. Official TagPage has no
+ * versions page, so leftover tag version paths replace onto `/tag/:fqn`.
  */
 import { watch } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -17,12 +18,14 @@ import { useRoute, useRouter } from 'vue-router';
 import { Spin } from 'ant-design-vue';
 import {
   resolveLeftoverGovernanceLocation,
+  resolveLeftoverGovernanceVersionLocation,
   type LeftoverGovernanceKind,
 } from '@/views/governance/officialFqn';
 
 const props = defineProps<{
   kind: LeftoverGovernanceKind;
   id?: string;
+  version?: string;
 }>();
 
 const { t } = useI18n();
@@ -32,17 +35,25 @@ const router = useRouter();
 let generation = 0;
 
 watch(
-  () => [props.kind, props.id ?? (typeof route.params.id === 'string' ? route.params.id : '')] as const,
-  async ([kind, id]) => {
+  () =>
+    [
+      props.kind,
+      props.id ?? (typeof route.params.id === 'string' ? route.params.id : ''),
+      props.version ?? (typeof route.params.version === 'string' ? route.params.version : ''),
+    ] as const,
+  async ([kind, id, version]) => {
     const current = ++generation;
-    const target = await resolveLeftoverGovernanceLocation(kind, id);
+    const target = version
+      ? await resolveLeftoverGovernanceVersionLocation(kind, id, version)
+      : await resolveLeftoverGovernanceLocation(kind, id);
     if (current !== generation) {
       return;
     }
     const currentRoute = router.currentRoute.value;
     if (
       currentRoute.name === target.name &&
-      String(currentRoute.params.fqn ?? '') === String(target.params?.fqn ?? '')
+      String(currentRoute.params.fqn ?? '') === String(target.params?.fqn ?? '') &&
+      String(currentRoute.params.version ?? '') === String(target.params?.version ?? '')
     ) {
       return;
     }

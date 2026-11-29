@@ -298,6 +298,7 @@ describe('settings route-pattern manifest (§4.5)', () => {
     expect(router.resolve('/glossary/Business/action/import').name).toBe('glossary-official-action');
     expect(router.resolve('/tags').name).toBe('governance-classifications');
     expect(router.resolve('/tags/PII').name).toBe('classification-official');
+    expect(router.resolve('/tags/PII/versions/0.1').name).toBe('classification-official-version');
     expect(router.resolve('/tag/PII.Sensitive').name).toBe('tag-official');
     expect(router.resolve('/tag/PII.Sensitive/overview').name).toBe('tag-official-tab');
     expect(router.resolve('/metrics').name).toBe('governance-metrics');
@@ -315,6 +316,8 @@ describe('settings route-pattern manifest (§4.5)', () => {
       ['/governance/classifications/c1', 'governance-classification', 'classification'],
       ['/governance/terms/t1', 'governance-term', 'term'],
       ['/governance/tags/tag1', 'governance-tag', 'tag'],
+      ['/governance/classifications/c1/versions/0.1', 'governance-classification-version', 'classification'],
+      ['/governance/tags/tag1/versions/0.1', 'governance-tag-version', 'tag'],
     ] as const;
     for (const [path, name, kind] of leftover) {
       const resolved = router.resolve(path);

@@ -115,6 +115,8 @@ export interface Classification {
   disabled?: boolean;
   owners: EntityRef[];
   domains?: EntityRef[];
+  /** Official Classification.version; used by ClassificationVersionPage and the header version button. */
+  version?: number | string;
   /** Official Classification.provider; gates system enable/disable and import/export. */
   provider?: ProviderType;
 }

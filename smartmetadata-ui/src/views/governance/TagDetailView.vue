@@ -27,8 +27,6 @@ import WidgetOwnersCell from '@/components/shared/widgets/WidgetOwnersCell.vue';
 import WidgetReviewerCell from '@/components/shared/widgets/WidgetReviewerCell.vue';
 import { listEntityActivity } from '@/api/activity';
 import { listConversations } from '@/api/conversations';
-import { latestGovernanceVersionPath } from '@/api/governanceVersions';
-import { getTagVersionPath } from '@/catalog/versionPaths';
 import { lineageLocation, openSearchHit } from '@/catalog/entityRoutes';
 import {
   CERTIFICATION_CLASSIFICATION_NAME,
@@ -393,25 +391,6 @@ async function load(): Promise<void> {
   }
 }
 
-async function onOpenVersions(): Promise<void> {
-  // M-Next A4: official TAG_VERSION is the generic entity-version route;
-  // same pattern as ClassificationDetailView.onOpenVersions.
-  const targetId = tag.value?.id ?? props.id;
-  if (!targetId) {
-    return;
-  }
-  try {
-    const path = await latestGovernanceVersionPath('tag', targetId, (version) => getTagVersionPath(targetId, version));
-    if (!path) {
-      message.info(t('asset.versionsEmpty'));
-      return;
-    }
-    await router.push(path);
-  } catch {
-    message.error(t('asset.versionsFailed'));
-  }
-}
-
 async function onDeleteTag(): Promise<void> {
   if (!tag.value) {
     return;
@@ -653,7 +632,6 @@ const manageMenuItems = computed<GovernanceManageMenuItem[]>(() => {
       >
         {{ t('tags.back') }}
       </Button>
-      <Button key="tag-versions" data-testid="tag-versions" :disabled="!tag" @click="onOpenVersions">{{ t('governance.versions.openVersions') }}</Button>
       <!-- Pin TagPage renderAddAssetsButton: the add-assets entry lives
            on the page header, gated by haveAssetEditPermission, hidden
            for Certification tags and disabled tags. Pin renders it in

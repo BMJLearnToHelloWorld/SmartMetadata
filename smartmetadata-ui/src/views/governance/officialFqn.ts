@@ -204,6 +204,37 @@ export async function resolveLeftoverGovernanceLocation(
   }
 }
 
+/**
+ * Resolve leftover classification / tag version paths. Official
+ * classification versions are TAG_VERSION `/tags/:fqn/versions/:version`.
+ * Official TagPage has no versions page; leftover tag version paths
+ * resolve onto official `/tag/:fqn` so a second IA is not kept.
+ * Lookup failure keeps the official path with the raw param.
+ */
+export async function resolveLeftoverGovernanceVersionLocation(
+  kind: LeftoverGovernanceKind,
+  rawId: string,
+  version: string,
+): Promise<{ name: string; params?: Record<string, string> }> {
+  if (kind === 'tag') {
+    return resolveLeftoverGovernanceLocation('tag', rawId);
+  }
+  if (kind !== 'classification') {
+    return resolveLeftoverGovernanceLocation(kind, rawId);
+  }
+  const id = decodeParam(rawId).trim();
+  const decodedVersion = decodeParam(version).trim() || version;
+  if (!id) {
+    return leftoverListLocation('classification');
+  }
+  try {
+    const fqn = await resolveLeftoverFqn('classification', id);
+    return { name: 'classification-official-version', params: { fqn, version: decodedVersion } };
+  } catch {
+    return { name: 'classification-official-version', params: { fqn: id, version: decodedVersion } };
+  }
+}
+
 declare module 'vue-router' {
   interface RouteMeta {
     officialFqnKind?: OfficialFqnKind;

@@ -83,6 +83,7 @@ const UserDetailView = () => import('@/views/admin/UserDetailView.vue');
 const UsersListView = () => import('@/views/admin/UsersListView.vue');
 const GovernanceOfficialRedirectView = () => import('@/views/governance/GovernanceOfficialRedirectView.vue');
 const TagsPageView = () => import('@/views/governance/TagsPageView.vue');
+const ClassificationVersionPage = () => import('@/views/governance/ClassificationVersionPage.vue');
 const DataProductDetailView = () => import('@/views/governance/DataProductDetailView.vue');
 const DataProductsListView = () => import('@/views/governance/DataProductsListView.vue');
 const DomainDetailView = () => import('@/views/governance/DomainDetailView.vue');
@@ -583,12 +584,13 @@ export const router = createRouter({
         {
           path: 'governance/tags/:id/versions/:version',
           name: 'governance-tag-version',
-          component: GovernanceVersionView,
+          component: GovernanceOfficialRedirectView,
           props: (route) => ({
             kind: 'tag',
             id: route.params.id as string,
             version: route.params.version as string,
           }),
+          meta: { leftoverOfficialRedirect: 'tag' },
         },
         // G-05 (visual comparison): official DOMAIN '/domain'
         // (singular; DomainRouter at '/domain/*'). The plural
@@ -668,16 +670,19 @@ export const router = createRouter({
         {
           path: 'governance/classifications/:id/versions/:version',
           name: 'governance-classification-version',
-          component: GovernanceVersionView,
+          component: GovernanceOfficialRedirectView,
           props: (route) => ({
             kind: 'classification',
             id: route.params.id as string,
             version: route.params.version as string,
           }),
+          meta: { leftoverOfficialRedirect: 'classification' },
         },
         // Official glossary / classification / tag FQN pages
-        // (GlossaryRouter, ClassificationRouter, TagPage). Version
-        // routes above stay more specific and keep winning.
+        // (GlossaryRouter, ClassificationRouter, TagPage). Official
+        // classification versions are registered with those FQN pages
+        // at `/tags/:fqn/versions/:version`. Leftover classification
+        // and tag version paths above resolve onto official routes.
         {
           path: 'glossary/:fqn',
           name: 'glossary-official',
@@ -705,6 +710,12 @@ export const router = createRouter({
           component: GlossaryPageView,
           props: true,
           meta: { officialFqnKind: 'glossary-or-term' },
+        },
+        {
+          path: 'tags/:fqn/versions/:version',
+          name: 'classification-official-version',
+          component: ClassificationVersionPage,
+          props: true,
         },
         {
           path: 'tags/:fqn',

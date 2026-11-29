@@ -31,7 +31,7 @@ import { getClassification, getClassificationByName } from '@/api/classification
 import { getGlossary, getGlossaryByFqn } from '@/api/glossaries';
 import { getGlossaryTerm, getGlossaryTermByFqn } from '@/api/glossaryTerms';
 import { getTag, getTagByFqn } from '@/api/tags';
-import { resolveLeftoverGovernanceLocation, resolveOfficialFqn } from './officialFqn';
+import { resolveLeftoverGovernanceLocation, resolveLeftoverGovernanceVersionLocation, resolveOfficialFqn } from './officialFqn';
 
 const notFound = () => Promise.reject(new ApiError(404, '', 'not found'));
 
@@ -221,6 +221,34 @@ describe('resolveLeftoverGovernanceLocation', () => {
     });
     await expect(resolveLeftoverGovernanceLocation('classification', '')).resolves.toEqual({
       name: 'governance-classifications',
+    });
+  });
+
+  it('resolves leftover classification version ids onto official /tags/:fqn/versions/:version', async () => {
+    vi.mocked(getClassification).mockResolvedValue({
+      id: classificationId,
+      name: 'PII',
+      fullyQualifiedName: 'PII',
+    });
+    await expect(
+      resolveLeftoverGovernanceVersionLocation('classification', classificationId, '0.2'),
+    ).resolves.toEqual({
+      name: 'classification-official-version',
+      params: { fqn: 'PII', version: '0.2' },
+    });
+  });
+
+  it('resolves leftover tag version paths onto official /tag/:fqn, not a tag version page', async () => {
+    vi.mocked(getTag).mockResolvedValue({
+      id: classificationId,
+      name: 'Sensitive',
+      fullyQualifiedName: 'PII.Sensitive',
+    } as never);
+    await expect(
+      resolveLeftoverGovernanceVersionLocation('tag', classificationId, '0.2'),
+    ).resolves.toEqual({
+      name: 'tag-official',
+      params: { fqn: 'PII.Sensitive' },
     });
   });
 });

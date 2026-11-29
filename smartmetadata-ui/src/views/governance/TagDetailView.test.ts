@@ -251,12 +251,12 @@ describe('TagDetailView owners gate (M-1 pin TagPage:305 OR)', () => {
   });
 });
 
-describe('TagDetailView versions entry (M-Next A4)', () => {
+describe('TagDetailView versions entry', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
-  it('opens the newest tag version snapshot from the versions button', async () => {
+  it('does not invent a tag versions control official TagPage does not have', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: RequestInfo | URL) => {
@@ -292,10 +292,8 @@ describe('TagDetailView versions entry (M-Next A4)', () => {
       },
     });
     await flushPromises();
-    expect(wrapper.find('[data-testid="tag-versions"]').exists()).toBe(true);
-    await wrapper.find('[data-testid="tag-versions"]').trigger('click');
-    await flushPromises();
-    expect(router.currentRoute.value.fullPath).toBe('/governance/tags/t1/versions/0.2');
+    expect(wrapper.find('[data-testid="tag-versions"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="version-button"]').exists()).toBe(false);
   });
 });
 

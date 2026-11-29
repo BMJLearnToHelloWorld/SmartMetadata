@@ -12,7 +12,6 @@ import SmDrawer from '@/components/shared/SmDrawer.vue';
 import { deleteClassification, exportClassificationInCSVFormat, getClassification, patchClassification, updateClassification } from '@/api/classifications';
 import { markCsvJobOwned } from '@/api/csvJobs';
 import GovernanceManageMenu, { type GovernanceManageMenuItem } from '@/components/governance/GovernanceManageMenu.vue';
-import { latestGovernanceVersionPath } from '@/api/governanceVersions';
 import { getClassificationVersionPath } from '@/catalog/versionPaths';
 import { confirmDelete } from '@/features/crud/confirmDelete';
 import { setFieldPatch } from '@/admin/jsonPatch';
@@ -24,7 +23,11 @@ import type { EntityBreadcrumb, EntityDetailTab } from '@/features/crud/types';
 import { usePermissionStore } from '@/stores/permissions';
 import type { Classification, ClassificationTag } from '@/types/governance';
 
-const props = defineProps<{ id: string }>();
+const props = defineProps<{
+  id: string;
+  isVersionView?: boolean;
+  currentClassification?: Classification;
+}>();
 const { t } = useI18n();
 const router = useRouter();
 const loading = ref(false);
@@ -32,7 +35,9 @@ const errorMessage = ref('');
 const classification = ref<Classification | null>(null);
 // Same upstream isEditable rule as the tag view (see TagDetailView): disabled
 // revokes Edit; Delete is not an Edit* operation and keeps its own gate.
-const isEditable = computed(() => !!classification.value && classification.value.disabled !== true);
+const isEditable = computed(
+  () => !!classification.value && classification.value.disabled !== true && !props.isVersionView,
+);
 
 /**
  * P1 dual line (pin TagsPage.tsx:120-130 + ClassificationDetails.tsx):
@@ -73,7 +78,10 @@ const canCreateTag = computed(
  * does not include deleted.
  */
 const canToggleDisable = computed(
-  () => classificationPermissions.canEditAll.value && classification.value?.disabled !== true,
+  () =>
+    !props.isVersionView &&
+    classificationPermissions.canEditAll.value &&
+    classification.value?.disabled !== true,
 );
 watch(
   () => classificationPermissions.error.value,
@@ -127,7 +135,9 @@ const tagColumns = computed(() => [
   { title: t('label.enabled'), dataIndex: 'disabled', key: 'disabled', width: 100 },
   { title: t('crud.name'), dataIndex: 'name', key: 'name' },
   { title: t('crud.fqn'), dataIndex: 'fullyQualifiedName', key: 'fullyQualifiedName' },
-  { title: t('governance.classifications.usage'), key: 'usageCount', width: 90 },
+  ...(props.isVersionView
+    ? []
+    : [{ title: t('governance.classifications.usage'), key: 'usageCount', width: 90 }]),
 ]);
 
 async function loadTags(): Promise<void> {
@@ -139,11 +149,25 @@ async function loadTags(): Promise<void> {
   tags.value = (await listTags({ parent, limit: 100 })).data;
 }
 
+watch(
+  () => props.currentClassification,
+  (snapshot) => {
+    if (props.isVersionView && snapshot) {
+      classification.value = snapshot;
+      void loadTags();
+    }
+  },
+);
+
 async function load(): Promise<void> {
   loading.value = true;
   errorMessage.value = '';
   try {
-    classification.value = await getClassification(props.id);
+    if (props.isVersionView && props.currentClassification) {
+      classification.value = props.currentClassification;
+    } else {
+      classification.value = await getClassification(props.id);
+    }
     await loadTags();
   } catch (error) {
     classification.value = null;
@@ -219,21 +243,16 @@ function toggleTooltipTitle(tag: ClassificationTag): string {
     : t('message.no-permission-for-action');
 }
 
-async function onOpenVersions(): Promise<void> {
-  const targetId = classification.value?.id ?? props.id;
-  if (!targetId) {
+function onOpenVersions(): void {
+  const fqn = classification.value?.fullyQualifiedName || classification.value?.name;
+  if (!fqn) {
     return;
   }
-  try {
-    const path = await latestGovernanceVersionPath('classification', targetId, (version) => getClassificationVersionPath(targetId, version));
-    if (!path) {
-      message.info(t('asset.versionsEmpty'));
-      return;
-    }
-    await router.push(path);
-  } catch {
-    message.error(t('asset.versionsFailed'));
+  if (props.isVersionView) {
+    void router.push({ name: 'classification-official', params: { fqn } });
+    return;
   }
+  void router.push(getClassificationVersionPath(fqn, String(classification.value?.version ?? '')));
 }
 
 function openEdit(): void {
@@ -363,7 +382,7 @@ function onImportClassification(): void {
 }
 
 const manageMenuItems = computed<GovernanceManageMenuItem[]>(() => {
-  if (!classification.value) {
+  if (props.isVersionView || !classification.value) {
     return [];
   }
   const items: GovernanceManageMenuItem[] = [];
@@ -435,11 +454,23 @@ const manageMenuItems = computed<GovernanceManageMenuItem[]>(() => {
     v-model:active-tab="activeTab"
   >
     <template #actions>
-      <Button :disabled="!classification || !isEditable || !canCreateTag" data-testid="create-tag" @click="createTagOpen = true">
+      <Button
+        v-if="!isVersionView"
+        :disabled="!classification || !isEditable || !canCreateTag"
+        data-testid="create-tag"
+        @click="createTagOpen = true"
+      >
         {{ t('governance.classifications.createTag') }}
       </Button>
-      <Button :disabled="!classification" data-testid="classification-versions" @click="onOpenVersions">{{ t('governance.versions.openVersions') }}</Button>
+      <Tooltip
+        :title="t(isVersionView ? 'label.exit-version-history' : 'label.version-plural-history')"
+      >
+        <Button :disabled="!classification" data-testid="version-button" @click="onOpenVersions">
+          {{ classification?.version ?? t('governance.versions.openVersions') }}
+        </Button>
+      </Tooltip>
       <GovernanceManageMenu
+        v-if="!isVersionView"
         :items="manageMenuItems"
         :entity-label="t('label.classification')"
       />
