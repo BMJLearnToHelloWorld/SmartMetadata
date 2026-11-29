@@ -532,12 +532,17 @@ describe('OntologyExplorerView', () => {
     expect(wrapper.find('[data-testid="ontology-studio-view-surface"]').isVisible()).toBe(false);
   });
 
-  it('does not invent a query console when RDF is on; the official console remains a documented residual', { timeout: 15000 }, async () => {
+  it('opens the official SPARQL console and visual builder when RDF is on', { timeout: 15000 }, async () => {
     const wrapper = await mountAt('/governance/ontology', () => stubFetch(undefined, undefined, { enabled: true }));
     await wrapper.find('[data-testid="mode-tab-query"]').trigger('click');
     await flushPromises();
     expect(wrapper.find('[data-testid="ontology-rdf-disabled-notice"]').exists()).toBe(false);
-    expect(wrapper.find('[data-testid="ontology-studio-query-residual"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="ontology-studio-query-residual"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="ontology-studio-query-console"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="query-surface-builder"]').exists()).toBe(true);
+    await wrapper.find('[data-testid="query-surface-builder"]').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('[data-testid="ontology-visual-query-builder"]').exists()).toBe(true);
   });
 
   it('embeds leftover edit surfaces in the official shell when the edit tab is opened', { timeout: 15000 }, async () => {

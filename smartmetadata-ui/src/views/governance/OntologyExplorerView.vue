@@ -9,6 +9,8 @@ import { useRoute, useRouter } from 'vue-router';
 import { Button, Card, Empty, Form, Input, Radio, Select, Space, Typography, message } from 'ant-design-vue';
 import FormModal from '@/components/shared/FormModal.vue';
 import OntologyStudioHeader from '@/features/ontology/OntologyStudioHeader.vue';
+import OntologyStudioQueryConsole from '@/features/ontology/OntologyStudioQueryConsole.vue';
+import OntologyVisualQueryBuilder from '@/features/ontology/OntologyVisualQueryBuilder.vue';
 import OntologyStudioView from '@/views/governance/OntologyStudioView.vue';
 import ReviewTasksPanel from '@/features/ontology/ReviewTasksPanel.vue';
 import AiSuggestionsPanel from '@/features/ontology/AiSuggestionsPanel.vue';
@@ -271,6 +273,37 @@ watch(
 
 function onModeChange(next: StudioMode): void {
   mode.value = next;
+}
+
+type QuerySurface = 'console' | 'builder';
+const querySurface = ref<QuerySurface>('console');
+const queryConsoleKey = ref(0);
+const pendingQuery = ref<string | undefined>(undefined);
+const requestNewQuery = ref(false);
+const isNativeOntology = computed(() => scope.value.kind === 'ontology');
+const selectedOntologyId = computed(() =>
+  scope.value.kind === 'ontology' ? scope.value.ontologyId : undefined,
+);
+const selectedGlossaryIds = computed(() =>
+  scope.value.kind === 'glossaries' && 'glossaryId' in scope.value && scope.value.glossaryId
+    ? [scope.value.glossaryId]
+    : [],
+);
+const showQueryConsole = computed(() => isRdfEnabled.value && !isCapabilityLoading.value);
+const selectedNativeOntology = computed(() =>
+  selectedOntologyId.value ? ontologies.value.find((item) => item.id === selectedOntologyId.value) : undefined,
+);
+
+function onNewQuery(): void {
+  querySurface.value = 'console';
+  pendingQuery.value = undefined;
+  requestNewQuery.value = true;
+  queryConsoleKey.value += 1;
+}
+
+function onEditAsSparql(text: string): void {
+  pendingQuery.value = text;
+  querySurface.value = 'console';
 }
 
 async function loadStudioGate(): Promise<void> {
@@ -1107,7 +1140,18 @@ onMounted(() => {
 
 <template>
   <div data-testid="ontology-explorer" data-tour-step="ontology-studio" data-tour-page>
-    <OntologyStudioHeader :modes="modeTabs" :mode="mode" @mode-change="onModeChange" />
+    <OntologyStudioHeader :modes="modeTabs" :mode="mode" @mode-change="onModeChange">
+      <template #actions>
+        <Button
+          v-if="mode === 'query' && (isNativeOntology || isRdfEnabled)"
+          type="primary"
+          data-testid="ontology-new-query"
+          @click="onNewQuery"
+        >
+          {{ t('label.new-entity', { entity: t('label.query') }) }}
+        </Button>
+      </template>
+    </OntologyStudioHeader>
     <div v-show="mode === 'view'" data-testid="ontology-studio-view-surface">
     <Typography.Text v-if="errorMessage" type="danger" data-testid="ontology-error">
       {{ errorMessage }}
@@ -1694,9 +1738,17 @@ onMounted(() => {
         </Typography.Paragraph>
       </div>
       <div
-        v-else-if="isRdfEnabled"
-        data-testid="ontology-studio-query-residual"
-      />
+        v-else-if="showQueryConsole"
+        class="ontology-studio-query-live"
+        data-testid="ontology-studio-query-live"
+      >
+        <div class="ontology-studio-query-submodes" role="tablist" :aria-label="t('label.mode')">
+          <button type="button" class="ontology-studio-query-submode" :class="{ 'is-active': querySurface === 'console' }" data-testid="query-surface-console" role="tab" :aria-selected="querySurface === 'console'" @click="querySurface = 'console'">{{ t('label.sparql-console') }}</button>
+          <button type="button" class="ontology-studio-query-submode" :class="{ 'is-active': querySurface === 'builder' }" data-testid="query-surface-builder" role="tab" :aria-selected="querySurface === 'builder'" @click="querySurface = 'builder'">{{ t('label.visual-builder') }}</button>
+        </div>
+        <OntologyStudioQueryConsole v-if="querySurface === 'console'" :key="queryConsoleKey" :create-query-on-mount="requestNewQuery" :initial-query="pendingQuery" :graph-data="isNativeOntology ? null : graphData" :relation-types="isNativeOntology ? [] : relationshipTypes" :selected-glossary-ids="isNativeOntology ? [] : selectedGlossaryIds" :selected-ontology-id="selectedOntologyId" />
+        <OntologyVisualQueryBuilder v-else :ontology="selectedNativeOntology" :graph-data="isNativeOntology ? null : graphData" :relation-types="relationshipTypes" :selected-glossary-ids="isNativeOntology ? [] : selectedGlossaryIds" @edit-as-sparql="onEditAsSparql" />
+      </div>
     </div>
     <div v-else-if="mode === 'review'" data-testid="ontology-studio-review-surface">
       <ReviewTasksPanel />
