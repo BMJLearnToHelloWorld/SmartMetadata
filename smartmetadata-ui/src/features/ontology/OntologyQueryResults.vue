@@ -7,9 +7,11 @@
  * Official OntologyQueryResults (table / single-variable chips / raw,
  * plus a table-to-subgraph toggle when SPARQL bindings form a graph).
  * The official subgraph is built by OntologyQueryResultGraph.utils and
- * rendered on the existing official OntologyGraphCanvas path. Clicks are
- * inert official-has: canEdit is false. Layout is official Circular with
- * edge labels shown. No second G6 stack is introduced.
+ * rendered on the existing official OntologyGraphCanvas path. Official
+ * query-result clicks are no-ops (`onNodeClick` / `onNodeDoubleClick` /
+ * `onPaneClick` are NO_OP; there is no official query-result edge
+ * selection path). Layout is official Circular with edge labels shown.
+ * No second G6 stack is introduced, and no new canvas API is invented.
  */
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -35,6 +37,11 @@ const QUERY_RESULT_GRAPH_SETTINGS: OntologyGraphSettings = {
   layout: 'Circular',
   showEdgeLabels: true,
 };
+
+/** Official OntologyQueryResults NO_OP click handlers. */
+function noop(_arg?: string): void {
+  return undefined;
+}
 
 const resultTable = computed(() => {
   const rows = props.result.parsed?.results?.bindings ?? [];
@@ -113,6 +120,10 @@ const columns = computed(() =>
         :graph="resultGraph"
         :can-edit="false"
         :settings="QUERY_RESULT_GRAPH_SETTINGS"
+        :on-node-click="noop"
+        :on-node-double-click="noop"
+        :on-pane-click="noop"
+        :on-edge-click="noop"
       />
     </div>
     <div

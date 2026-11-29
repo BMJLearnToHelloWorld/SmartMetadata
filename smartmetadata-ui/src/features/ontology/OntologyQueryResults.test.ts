@@ -24,7 +24,15 @@ const PREDICATE_URI = 'https://open-metadata.org/ontology/relatedTo';
 vi.mock('./OntologyGraphCanvas.vue', () => ({
   default: {
     name: 'OntologyGraphCanvas',
-    props: ['graph', 'canEdit', 'settings'],
+    props: [
+      'graph',
+      'canEdit',
+      'settings',
+      'onNodeClick',
+      'onNodeDoubleClick',
+      'onPaneClick',
+      'onEdgeClick',
+    ],
     template: '<div data-testid="query-result-graph-canvas-stub" />',
   },
 }));
@@ -118,6 +126,13 @@ describe('OntologyQueryResults official graph subgraph', () => {
       layout: 'Circular',
       showEdgeLabels: true,
     });
+    // Official OntologyQueryResults: onNodeClick / onNodeDoubleClick /
+    // onPaneClick are NO_OP; there is no official query-result edge
+    // selection path either.
+    expect(typeof canvas.props('onNodeClick')).toBe('function');
+    expect(typeof canvas.props('onNodeDoubleClick')).toBe('function');
+    expect(typeof canvas.props('onPaneClick')).toBe('function');
+    expect(typeof canvas.props('onEdgeClick')).toBe('function');
     expect(canvas.props('graph')).toEqual({
       edges: [
         {
