@@ -135,7 +135,12 @@ export function getSubModeConfiguration(
         ...(isNativeOntology ? [{ id: 'definitions', label: t('label.term') }] : []),
       ],
     }),
-    query: () => getQuerySubModeConfiguration(surfaces.querySurface, isRdfEnabled, true, t),
+    query: () => getQuerySubModeConfiguration(
+      surfaces.querySurface,
+      isRdfEnabled || isNativeOntology,
+      true,
+      t,
+    ),
     review: () => ({ id: 'review', items: [] }),
     view: () => getViewSubModeConfiguration(surfaces.viewSurface, t),
   };

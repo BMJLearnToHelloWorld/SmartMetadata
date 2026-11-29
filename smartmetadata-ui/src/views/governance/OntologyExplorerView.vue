@@ -34,6 +34,7 @@ import {
   linkedDraftId,
   readPendingStudioMode,
   resolveEditSurfaceChange,
+  resolveQuerySurfaceChange,
   resolveViewSurfaceChange,
   studioModeFor,
   type EditSurface,
@@ -312,7 +313,7 @@ const queryConsoleKey = ref(0);
 const pendingQuery = ref<string | undefined>(undefined);
 const requestNewQuery = ref(false);
 const isNativeOntology = computed(() => scope.value.kind === 'ontology');
-const showSubBar = computed(() => mode.value === 'view' || mode.value === 'edit');
+const showSubBar = computed(() => mode.value !== 'ai' && mode.value !== 'review');
 const showViewSurface = computed(
   () => mode.value === 'view' || (mode.value === 'edit' && editSurface.value === 'graph'),
 );
@@ -347,6 +348,13 @@ function onSubModeChange(id: string): void {
     if (next) {
       editSurface.value = next;
     }
+    return;
+  }
+  if (mode.value === 'query') {
+    const next = resolveQuerySurfaceChange(id);
+    if (next) {
+      querySurface.value = next;
+    }
   }
 }
 
@@ -358,7 +366,9 @@ const selectedGlossaryIds = computed(() =>
     ? [scope.value.glossaryId]
     : [],
 );
-const showQueryConsole = computed(() => isRdfEnabled.value && !isCapabilityLoading.value);
+const showQueryConsole = computed(
+  () => (isNativeOntology.value || isRdfEnabled.value) && !isCapabilityLoading.value,
+);
 const selectedNativeOntology = computed(() =>
   selectedOntologyId.value ? ontologies.value.find((item) => item.id === selectedOntologyId.value) : undefined,
 );
@@ -1353,14 +1363,6 @@ onMounted(() => {
         >
           {{ t('label.publish') }} ({{ publicationPendingLabel }})
         </Button>
-        <Button
-          v-if="mode === 'query' && (isNativeOntology || isRdfEnabled)"
-          type="primary"
-          data-testid="ontology-new-query"
-          @click="onNewQuery"
-        >
-          {{ t('label.new-entity', { entity: t('label.query') }) }}
-        </Button>
       </template>
     </OntologyStudioHeader>
 
@@ -1379,7 +1381,16 @@ onMounted(() => {
       :surfaces="subMode.items"
       :surface="subMode.id"
       @surface-change="onSubModeChange"
-    />
+    >
+      <Button
+        v-if="mode === 'query' && (isNativeOntology || isRdfEnabled)"
+        type="primary"
+        data-testid="ontology-new-query"
+        @click="onNewQuery"
+      >
+        {{ t('label.new-entity', { entity: t('label.query') }) }}
+      </Button>
+    </OntologyStudioSubBar>
     <div v-show="showViewSurface" data-testid="ontology-studio-view-surface">
     <Typography.Text v-if="errorMessage" type="danger" data-testid="ontology-error">
       {{ errorMessage }}
@@ -1661,7 +1672,7 @@ onMounted(() => {
     />
     <div v-else-if="mode === 'query'" data-testid="ontology-studio-query-surface">
       <div
-        v-if="!isCapabilityLoading && !isRdfEnabled"
+        v-if="!isCapabilityLoading && !isRdfEnabled && !isNativeOntology"
         class="ontology-rdf-disabled-notice"
         data-testid="ontology-rdf-disabled-notice"
       >
@@ -1675,10 +1686,6 @@ onMounted(() => {
         class="ontology-studio-query-live"
         data-testid="ontology-studio-query-live"
       >
-        <div class="ontology-studio-query-submodes" role="tablist" :aria-label="t('label.mode')">
-          <button type="button" class="ontology-studio-query-submode" :class="{ 'is-active': querySurface === 'console' }" data-testid="query-surface-console" role="tab" :aria-selected="querySurface === 'console'" @click="querySurface = 'console'">{{ t('label.sparql-console') }}</button>
-          <button type="button" class="ontology-studio-query-submode" :class="{ 'is-active': querySurface === 'builder' }" data-testid="query-surface-builder" role="tab" :aria-selected="querySurface === 'builder'" @click="querySurface = 'builder'">{{ t('label.visual-builder') }}</button>
-        </div>
         <OntologyStudioQueryConsole v-if="querySurface === 'console'" :key="queryConsoleKey" :create-query-on-mount="requestNewQuery" :initial-query="pendingQuery" :graph-data="isNativeOntology ? null : graphData" :relation-types="isNativeOntology ? [] : relationshipTypes" :selected-glossary-ids="isNativeOntology ? [] : selectedGlossaryIds" :selected-ontology-id="selectedOntologyId" />
         <OntologyVisualQueryBuilder v-else :ontology="selectedNativeOntology" :graph-data="isNativeOntology ? null : graphData" :relation-types="relationshipTypes" :selected-glossary-ids="isNativeOntology ? [] : selectedGlossaryIds" @edit-as-sparql="onEditAsSparql" />
       </div>

@@ -12,6 +12,7 @@ import {
   getSubModeCaption,
   getSubModeConfiguration,
   resolveEditSurfaceChange,
+  resolveQuerySurfaceChange,
   resolveViewSurfaceChange,
 } from './studioModes';
 
@@ -69,5 +70,22 @@ describe('official Studio submode helpers', () => {
       items: [{ id: 'graph', label: 'label.graph' }],
     });
     expect(resolveEditSurfaceChange('definitions')).toBe('definitions');
+  });
+
+  it('exposes official query console and visual-builder surfaces when RDF is on or the ontology is native', () => {
+    const surfaces = { editSurface: 'graph', viewSurface: 'graph', querySurface: 'console' } as const;
+    const rdf = getSubModeConfiguration('query', surfaces, true, false, t);
+    expect(rdf).toEqual({
+      id: 'console',
+      items: [
+        { id: 'console', label: 'label.sparql-console' },
+        { id: 'builder', label: 'label.visual-builder' },
+      ],
+    });
+    const nativeWithoutRdf = getSubModeConfiguration('query', surfaces, false, true, t);
+    expect(nativeWithoutRdf.items.map((item) => item.id)).toEqual(['console', 'builder']);
+    const glossaryWithoutRdf = getSubModeConfiguration('query', surfaces, false, false, t);
+    expect(glossaryWithoutRdf).toEqual({ id: 'console', items: [] });
+    expect(resolveQuerySurfaceChange('builder')).toBe('builder');
   });
 });

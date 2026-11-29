@@ -437,6 +437,10 @@ describe('OntologyExplorerView', () => {
     expect(wrapper.find('[data-testid="ontology-rdf-disabled-notice"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="ontology-studio-query-residual"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="ontology-studio-view-surface"]').isVisible()).toBe(false);
+    expect(wrapper.find('[data-testid="ontology-studio-subbar"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="submode-tab-console"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="submode-tab-builder"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="query-surface-console"]').exists()).toBe(false);
   });
 
   it('opens the official SPARQL console and visual builder when RDF is on', { timeout: 15000 }, async () => {
@@ -446,10 +450,16 @@ describe('OntologyExplorerView', () => {
     expect(wrapper.find('[data-testid="ontology-rdf-disabled-notice"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="ontology-studio-query-residual"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="ontology-studio-query-console"]').exists()).toBe(true);
-    expect(wrapper.find('[data-testid="query-surface-builder"]').exists()).toBe(true);
-    await wrapper.find('[data-testid="query-surface-builder"]').trigger('click');
+    expect(wrapper.get('[data-testid="ontology-studio-subbar"]').text()).toContain('Query');
+    expect(wrapper.find('[data-testid="submode-tab-console"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="submode-tab-builder"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="query-surface-console"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="query-surface-builder"]').exists()).toBe(false);
+    await wrapper.find('[data-testid="submode-tab-builder"]').trigger('click');
     await flushPromises();
     expect(wrapper.find('[data-testid="ontology-visual-query-builder"]').exists()).toBe(true);
+    expect(wrapper.get('[data-testid="submode-tab-builder"]').attributes('aria-selected')).toBe('true');
+    expect(wrapper.find('[data-testid="ontology-studio-query-console"]').exists()).toBe(false);
   });
 
   it('opens official edit graph and definition surfaces from the Studio sub-bar', { timeout: 15000 }, async () => {
