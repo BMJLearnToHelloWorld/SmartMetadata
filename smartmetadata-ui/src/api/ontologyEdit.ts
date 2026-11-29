@@ -794,8 +794,8 @@ export async function captureOntologyRelease(
 /**
  * Official activateOntologyRelease: PUT /v1/ontologies/{id}/activation.
  * ActivateOntologyRelease requires releaseId + expectedActivationRevision.
- * Activation is EDIT_ALL-gated server-side; the UI gates the button the
- * same way (see OntologyStudioView).
+ * Activation is EDIT_ALL-gated server-side; the official publication
+ * flow gates the button the same way (see useOntologyPublication).
  */
 export async function activateOntologyRelease(
   ontologyId: string,
