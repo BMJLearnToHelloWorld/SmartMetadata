@@ -6,6 +6,7 @@
 import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
+import { useOfficialMetricTab } from '@/composables/useOfficialMetricTab';
 import { Button, Descriptions, Empty, Skeleton, message } from 'ant-design-vue';
 import { fetchAssetDetail } from '@/api/entities';
 import { deleteMetricAsync, fetchMetricLinkedAssetIds, patchMetric } from '@/api/metrics';
@@ -72,7 +73,8 @@ import type { AssetDetail, EntityRef, SearchHit } from '@/types/api';
  * patchMetric; the server is the pin tree, so the endpoint exists with
  * no backend change). Delete is wired (deleteMetricAsync, recursive
  * async soft delete); single-version detail is a residual, not a
- * button that calls nothing.
+ * button that calls nothing. Official single-version detail is
+ * '/metric/:fqn/versions/:version' (EntityRouter ENTITY_VERSION_DETAILS).
  *
  * B-11 tab surface: the five official Metric tabs (METRIC_TABS, from
  * MetricDetailsClassBase.getMetricDetailPageTabsIds) through the
@@ -89,7 +91,7 @@ const router = useRouter();
 const loading = ref(true);
 const errorMessage = ref('');
 const metric = ref<AssetDetail | null>(null);
-const activeTab = ref('overview');
+const { activeTab } = useOfficialMetricTab();
 const activity = ref<ActivityEvent[]>([]);
 const conversations = ref<Conversation[]>([]);
 const collaborationError = ref('');
@@ -543,12 +545,15 @@ async function onDeleteMetric(): Promise<void> {
 }
 
 function openVersions(): void {
-  if (!metric.value?.id) {
+  const fqn = metric.value?.fullyQualifiedName;
+  const version = metric.value?.version;
+  if (!fqn || version === undefined || version === '') {
     return;
   }
+  // Official MetricDetailsPage: getVersionPath(METRIC, fqn, currentVersion).
   void router.push({
-    name: 'asset-version',
-    params: { entityType: 'metric', fqn: metric.value.fullyQualifiedName },
+    name: 'asset-version-detail',
+    params: { entityType: 'metric', fqn, version: String(version) },
   });
 }
 

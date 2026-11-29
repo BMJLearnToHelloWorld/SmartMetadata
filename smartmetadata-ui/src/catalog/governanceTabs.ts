@@ -88,13 +88,11 @@ export const GOVERNANCE_ENTITY_TABS: Record<GovernanceEntity, GovernanceTab[]> =
     },
   ],
   metric: [
-    { key: 'details', labelKey: 'metrics.detailsTab', supported: true },
-    {
-      key: 'versions',
-      labelKey: 'metrics.versionsTab',
-      supported: false,
-      residualReason: 'Version list exists via the Stage 2 skeleton; single-version detail and diff are not built.',
-    },
+    { key: 'overview', labelKey: 'asset.tabs.overview', supported: true },
+    { key: 'lineage', labelKey: 'asset.tabs.lineage', supported: true },
+    { key: 'assets', labelKey: 'asset.tabs.assets', supported: true },
+    { key: 'activity_feed', labelKey: 'asset.tabs.activityFeed', supported: true },
+    { key: 'custom_properties', labelKey: 'asset.tabs.customProperties', supported: true },
   ],
   policy: [
     { key: 'rules', labelKey: 'admin.policies.rulesTab', supported: true },

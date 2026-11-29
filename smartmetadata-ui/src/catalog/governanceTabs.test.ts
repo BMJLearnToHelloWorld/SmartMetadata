@@ -61,9 +61,15 @@ describe('governanceTabs', () => {
     }
   });
 
-  it('keeps metric detail supported and version detail residual', () => {
-    expect(supportedGovernanceTabs('metric').map((tab) => tab.key)).toEqual(['details']);
-    expect(residualGovernanceTabs('metric').map((tab) => tab.key)).toEqual(['versions']);
+  it('uses official metric tab keys and treats versions as a page not a tab', () => {
+    expect(supportedGovernanceTabs('metric').map((tab) => tab.key)).toEqual([
+      'overview',
+      'lineage',
+      'assets',
+      'activity_feed',
+      'custom_properties',
+    ]);
+    expect(residualGovernanceTabs('metric')).toEqual([]);
   });
 
   it('has no duplicate tab keys per entity', () => {

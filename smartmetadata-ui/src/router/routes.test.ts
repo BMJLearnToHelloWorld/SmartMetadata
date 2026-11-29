@@ -294,6 +294,7 @@ describe('settings route-pattern manifest (§4.5)', () => {
     expect(router.resolve('/tag/PII.Sensitive/overview').name).toBe('tag-official-tab');
     expect(router.resolve('/metrics').name).toBe('governance-metrics');
     expect(router.resolve('/metric/revenue').name).toBe('governance-metric');
+    expect(router.resolve('/metric/revenue/overview').name).toBe('metric-official-tab');
     expect(router.resolve('/metric/revenue').params).toMatchObject({ fqn: 'revenue' });
   });
 
@@ -619,6 +620,8 @@ describe('settings sections faces', () => {
     ['/governance/terms/t1/versions/0.3/overview', 'glossary-term-version-tab', { id: 't1', version: '0.3', tab: 'overview' }],
     ['/glossary/add', 'governance-glossaries', {}],
     ['/governance/classifications', 'governance-classifications', {}],
+    ['/governance/metrics', 'governance-metrics', {}],
+    ['/governance/metrics/revenue', 'governance-metric', { fqn: 'revenue' }],
     ['/workflows/w1', 'workflow-detail', { fqn: 'w1', tab: 'workflow' }],
   ];
   it.each(redirectCases)('redirects %s to %s', (path, name, params) => {

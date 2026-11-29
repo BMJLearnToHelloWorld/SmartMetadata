@@ -161,6 +161,8 @@ const DETAIL_TO_LIST: Record<string, string> = {
   'tag-official-tab': 'governance-classifications',
   'tag-official-subtab': 'governance-classifications',
   'governance-metric': 'governance-metrics',
+  'metric-official-tab': 'governance-metrics',
+  'metric-official-subtab': 'governance-metrics',
   'workflow-detail': 'workflows',
   'governance-domain': 'governance-domains',
   'governance-data-product': 'governance-data-products',

@@ -739,13 +739,34 @@ export const router = createRouter({
           component: DataProductDetailView,
           props: true,
         },
-        { path: 'governance/metrics', name: 'governance-metrics', component: MetricsListView, alias: 'metrics' },
+        // Official MetricListPage at '/metrics' (AuthenticatedAppRouter).
+        // Leftover product table path redirects here.
+        { path: 'metrics', name: 'governance-metrics', component: MetricsListView },
+        { path: 'governance/metrics', redirect: { name: 'governance-metrics' } },
+        // Official MetricDetailsPage is EntityRouter '/metric/:fqn'
+        // (and tab/subtab). Versions use the generic entity version
+        // routes at '/metric/:fqn/versions/:version'.
         {
-          path: 'governance/metrics/:fqn',
+          path: 'metric/:fqn',
           name: 'governance-metric',
           component: MetricDetailView,
           props: true,
-          alias: 'metric/:fqn',
+        },
+        {
+          path: 'metric/:fqn/:tab',
+          name: 'metric-official-tab',
+          component: MetricDetailView,
+          props: true,
+        },
+        {
+          path: 'metric/:fqn/:tab/:subTab',
+          name: 'metric-official-subtab',
+          component: MetricDetailView,
+          props: true,
+        },
+        {
+          path: 'governance/metrics/:fqn',
+          redirect: (to) => ({ name: 'governance-metric', params: { fqn: to.params.fqn } }),
         },
         // P2 B1: the five context-center shells are real pages now; the
         // the former residual entries are real pages now.
