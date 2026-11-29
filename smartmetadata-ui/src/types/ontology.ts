@@ -179,6 +179,11 @@ export interface OntologyPackModule {
   conceptCount?: number;
   relationshipCount?: number;
   selectedByDefault?: boolean;
+  /** Official ontologyPackModule.dependencies. */
+  dependencies?: string[];
+  resourcePath?: string;
+  sha256?: string;
+  sourceUrl?: string;
 }
 
 /** Library pack manifest (openmetadata-spec api/data/ontologyPackManifest.json). */
@@ -192,9 +197,46 @@ export interface OntologyPack {
   version?: string;
   description?: string;
   license?: string;
+  licenseUrl?: string;
   sourceUrl?: string;
   bundled?: boolean;
   modules: OntologyPackModule[];
+}
+
+/** Official type/ontologyPackInstallationRecord.json. */
+export interface OntologyPackInstallation {
+  packId: string;
+  version: string;
+  installedAt?: number;
+  installedBy?: string;
+  license?: string;
+  licenseUrl?: string;
+  sourceUrl?: string;
+  modules: string[];
+}
+
+export interface OntologyPackInstallationRecord {
+  installation: OntologyPackInstallation;
+  ontology: EntityRef;
+}
+
+/** Official listOntologyPacks payload: { packs, installations? }. */
+export interface OntologyPackList {
+  packs: OntologyPack[];
+  installations?: OntologyPackInstallationRecord[];
+}
+
+/** Official api/data/ontologyPackInstallResult.json. */
+export interface OntologyPackInstallResult {
+  packId?: string;
+  version?: string;
+  moduleIds: string[];
+  targetGlossaryName?: string;
+  dryRun?: boolean;
+  conceptCount?: number;
+  relationshipCount?: number;
+  importResults?: Record<string, unknown>[];
+  installation?: Record<string, unknown>;
 }
 
 /** One bound catalog asset of a concept (type/ontologyConceptBindingsResponse.json). */
@@ -219,6 +261,8 @@ export interface CreateOntologyRequest {
   namespace: string;
   displayName?: string;
   description?: string;
+  /** Official CreateOntology.layer; native library install stamps the pack layer. */
+  layer?: string;
   /** Official CreateOntology.owners; native import stamps the current user. */
   owners?: { id: string; type: string }[];
 }

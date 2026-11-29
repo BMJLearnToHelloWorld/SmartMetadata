@@ -18,9 +18,13 @@ import type {
   OntologyConceptBinding,
   OntologyExpression,
   OntologyPack,
+  OntologyPackInstallResult,
+  OntologyPackInstallationRecord,
+  OntologyPackList,
   OntologyProperty,
   OntologyRelease,
 } from '@/types/ontology';
+import type { CreateOntologyChangeSetRequest, OntologyChangeOperation } from '@/types/ontologyEdit';
 import type {
   NativeOntologyDataGraphPage,
   NativeOntologyDataGraphPageRequest,
@@ -420,6 +424,12 @@ function mapOntologyPack(raw: Record<string, unknown>): OntologyPack | null {
             conceptCount: asNumber(rec.conceptCount),
             relationshipCount: asNumber(rec.relationshipCount),
             selectedByDefault: asBoolean(rec.selectedByDefault) ?? undefined,
+            dependencies: Array.isArray(rec.dependencies)
+              ? rec.dependencies.filter((item): item is string => typeof item === 'string')
+              : [],
+            resourcePath: asString(rec.resourcePath) || undefined,
+            sha256: asString(rec.sha256) || undefined,
+            sourceUrl: asString(rec.sourceUrl) || undefined,
           },
         ];
       })
@@ -434,25 +444,64 @@ function mapOntologyPack(raw: Record<string, unknown>): OntologyPack | null {
     version: asString(raw.version) || undefined,
     description: asString(raw.description) || undefined,
     license: asString(raw.license) || undefined,
+    licenseUrl: asString(raw.licenseUrl) || undefined,
     sourceUrl: asString(raw.sourceUrl) || undefined,
     bundled: asBoolean(raw.bundled) ?? undefined,
     modules,
   };
 }
 
+function mapOntologyPackInstallation(raw: Record<string, unknown>): OntologyPackInstallationRecord | null {
+  const installationRaw = asRecord(raw.installation) ?? {};
+  const packId = asString(installationRaw.packId);
+  const ontologyRefs = mapEntityRefs(raw.ontology ? [raw.ontology] : []);
+  const ontology = ontologyRefs[0];
+  if (!packId || !ontology) {
+    return null;
+  }
+  return {
+    installation: {
+      packId,
+      version: asString(installationRaw.version) || '',
+      installedAt: asNumber(installationRaw.installedAt),
+      installedBy: asString(installationRaw.installedBy) || undefined,
+      license: asString(installationRaw.license) || undefined,
+      licenseUrl: asString(installationRaw.licenseUrl) || undefined,
+      sourceUrl: asString(installationRaw.sourceUrl) || undefined,
+      modules: Array.isArray(installationRaw.modules)
+        ? installationRaw.modules.filter((item): item is string => typeof item === 'string')
+        : [],
+    },
+    ontology,
+  };
+}
+
 /**
  * Official listOntologyPacks: GET /v1/ontologyPacks returns
- * {packs: [...], installations: [...]}; only the catalogue is mapped here
- * (install is an E2 write flow, not a browse surface).
+ * { packs, installations? }.
  */
-export async function listOntologyPacks(): Promise<OntologyPack[]> {
+export async function listOntologyPacks(): Promise<OntologyPackList> {
   const payload = await apiRequest<unknown>('/v1/ontologyPacks');
   const root = asRecord(payload) ?? {};
   const packs = Array.isArray(root.packs) ? root.packs : [];
-  return packs.flatMap((item) => {
-    const mapped = mapOntologyPack(asRecord(item) ?? {});
-    return mapped ? [mapped] : [];
-  });
+  const installations = Array.isArray(root.installations) ? root.installations : [];
+  return {
+    packs: packs.flatMap((item) => {
+      const mapped = mapOntologyPack(asRecord(item) ?? {});
+      return mapped ? [mapped] : [];
+    }),
+    installations: installations.flatMap((item) => {
+      const mapped = mapOntologyPackInstallation(asRecord(item) ?? {});
+      return mapped ? [mapped] : [];
+    }),
+  };
+}
+
+export interface OntologyPackSampleRelation {
+  sourceIri: string;
+  targetIri: string;
+  propertyIri: string;
+  label: string;
 }
 
 export interface OntologyPackSample {
@@ -461,7 +510,9 @@ export interface OntologyPackSample {
   moduleIds?: string[];
   conceptCount?: number;
   relationCount?: number;
-  concepts: { name: string; iri?: string }[];
+  /** Official sample concept label; `name` is kept as a compatible alias of `label`. */
+  concepts: { name: string; label: string; iri?: string }[];
+  relations: OntologyPackSampleRelation[];
 }
 
 /** Official sampleOntologyPack: GET /v1/ontologyPacks/{packId}/sample?moduleIds=. */
@@ -477,8 +528,34 @@ export async function getOntologyPackSample(
   const concepts = Array.isArray(root.concepts)
     ? root.concepts.flatMap((item) => {
         const rec = asRecord(item);
-        const name = rec ? asString(rec.name) || asString(rec.displayName) : '';
-        return name ? [{ name, iri: asString(rec?.iri) || undefined }] : [];
+        if (!rec) {
+          return [];
+        }
+        const iri = asString(rec.iri) || undefined;
+        const label = asString(rec.label) || asString(rec.name) || asString(rec.displayName) || iri || '';
+        return label ? [{ name: label, label, iri }] : [];
+      })
+    : [];
+  const relations = Array.isArray(root.relations)
+    ? root.relations.flatMap((item) => {
+        const rec = asRecord(item);
+        if (!rec) {
+          return [];
+        }
+        const sourceIri = asString(rec.sourceIri);
+        const targetIri = asString(rec.targetIri);
+        const propertyIri = asString(rec.propertyIri);
+        if (!sourceIri || !targetIri || !propertyIri) {
+          return [];
+        }
+        return [
+          {
+            sourceIri,
+            targetIri,
+            propertyIri,
+            label: asString(rec.label) || '',
+          },
+        ];
       })
     : [];
   return {
@@ -490,7 +567,47 @@ export async function getOntologyPackSample(
     conceptCount: asNumber(root.conceptCount),
     relationCount: asNumber(root.relationCount),
     concepts,
+    relations,
   };
+}
+
+function mapCreateOntologyChangeSetRequest(raw: Record<string, unknown>): CreateOntologyChangeSetRequest {
+  const operations = Array.isArray(raw.operations)
+    ? (raw.operations.filter((item) => asRecord(item)) as OntologyChangeOperation[])
+    : undefined;
+  return {
+    name: asString(raw.name) || '',
+    displayName: asString(raw.displayName) || asString(raw.name) || '',
+    description: asString(raw.description) || '',
+    glossaries: Array.isArray(raw.glossaries)
+      ? raw.glossaries.filter((item): item is string => typeof item === 'string')
+      : undefined,
+    ontology: asString(raw.ontology) || undefined,
+    baseWorkingRevision: asNumber(raw.baseWorkingRevision),
+    operations,
+    owners: mapEntityRefs(Array.isArray(raw.owners) ? raw.owners : []).map((owner) => ({
+      id: owner.id,
+      type: owner.type ?? 'user',
+    })),
+    state: (asString(raw.state) as CreateOntologyChangeSetRequest['state']) || undefined,
+    undoCursor: asNumber(raw.undoCursor),
+  };
+}
+
+/**
+ * Official previewNativeOntologyPack: POST /v1/ontologies/{ontologyId}/library/{packId}/preview.
+ * The plan must not write; apply happens through useOntologyChangeSetApply.
+ */
+export async function previewNativeOntologyPack(
+  ontologyId: string,
+  packId: string,
+  request: { moduleIds: string[] },
+): Promise<CreateOntologyChangeSetRequest> {
+  const raw = await apiRequest<Record<string, unknown>>(
+    `/v1/ontologies/${encodeURIComponent(ontologyId)}/library/${encodeURIComponent(packId)}/preview`,
+    { method: 'POST', json: request },
+  );
+  return mapCreateOntologyChangeSetRequest(asRecord(raw) ?? {});
 }
 
 /** Official getOntologyConceptBindings: GET /v1/ontologyConcepts/{id}/bindings. */

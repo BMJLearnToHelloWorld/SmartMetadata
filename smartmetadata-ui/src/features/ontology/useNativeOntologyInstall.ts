@@ -171,5 +171,7 @@ export function useNativeOntologyInstall({
     isLocked: computed(() => Boolean(attempt.value) || apply.configurationLocked.value),
     error: computed(() => error.value ?? blockedMessage(apply.status.value)),
     target,
+    canEditTarget,
+    isPermissionLoading,
   };
 }

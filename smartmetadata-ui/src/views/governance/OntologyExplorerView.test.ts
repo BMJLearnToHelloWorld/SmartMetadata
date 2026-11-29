@@ -256,6 +256,8 @@ describe('OntologyExplorerView', () => {
       global: { plugins: [pinia, router, Antd, createTestI18n()] },
     });
     await flushPromises();
+    expect(wrapper.find('[data-testid="ontology-library-trigger"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="ontology-empty-library"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="ontology-empty"]').exists()).toBe(true);
   });
 

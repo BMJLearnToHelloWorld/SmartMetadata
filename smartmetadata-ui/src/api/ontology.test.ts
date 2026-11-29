@@ -17,6 +17,7 @@ import {
   getOntologyConcept,
   getOntologyConceptBindings,
   getOntologyPackSample,
+  previewNativeOntologyPack,
   listOntologies,
   listOntologyAxioms,
   listOntologyConcepts,
@@ -318,9 +319,10 @@ describe('ontology API', () => {
         }),
       ),
     );
-    const packs = await listOntologyPacks();
+    const catalogue = await listOntologyPacks();
     expect(lastFetch().url).toContain('/api/v1/ontologyPacks');
-    expect(packs[0]?.modules[0]?.conceptCount).toBe(10);
+    expect(catalogue.packs[0]?.modules[0]?.conceptCount).toBe(10);
+    expect(catalogue.installations).toEqual([]);
   });
 
   it('samples a pack from GET /v1/ontologyPacks/{packId}/sample', async () => {
@@ -334,6 +336,28 @@ describe('ontology API', () => {
     expect(lastFetch().url).toContain('/api/v1/ontologyPacks/fibo/sample');
     expect(lastFetch().url).toContain('moduleIds=core');
     expect(sample.concepts[0]?.name).toBe('Party');
+    expect(sample.concepts[0]?.label).toBe('Party');
+    expect(sample.relations).toEqual([]);
+  });
+
+  it('previews a native pack from POST /v1/ontologies/{id}/library/{packId}/preview', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        jsonResponse({
+          name: 'fibo-install',
+          displayName: 'FIBO install',
+          description: 'plan',
+          ontology: 'o1',
+          operations: [{ op: 'addConcept', name: 'Party' }],
+        }),
+      ),
+    );
+    const plan = await previewNativeOntologyPack('o1', 'fibo', { moduleIds: ['core'] });
+    expect(lastFetch().url).toContain('/api/v1/ontologies/o1/library/fibo/preview');
+    expect(plan.name).toBe('fibo-install');
+    expect(plan.ontology).toBe('o1');
+    expect(plan.operations).toHaveLength(1);
   });
 
   it('gets concept bindings from GET /v1/ontologyConcepts/{id}/bindings', async () => {

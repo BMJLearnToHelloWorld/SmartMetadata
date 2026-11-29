@@ -11,6 +11,7 @@ import { Button, Card, Empty, Form, Input, Radio, Select, Space, Typography, mes
 import FormModal from '@/components/shared/FormModal.vue';
 import OntologyStudioHeader from '@/features/ontology/OntologyStudioHeader.vue';
 import OntologyImportExportMenu from '@/features/ontology/OntologyImportExportMenu.vue';
+import OntologyLibrary from '@/views/governance/ontology-library/OntologyLibrary.vue';
 import OntologyPublicationModal from '@/features/ontology/OntologyPublicationModal.vue';
 import OntologyVersionChip from '@/features/ontology/OntologyVersionChip.vue';
 import { useOntologyUnpublishedCount } from '@/features/ontology/useOntologyUnpublishedCount';
@@ -710,6 +711,50 @@ const filteredProperties = computed(() => {
 });
 
 const showCreateModal = ref(false);
+const isLibraryOpen = ref(false);
+const pendingGlossaryName = ref<string>();
+
+function openLibrary(): void {
+  if (isNativeOntology.value) {
+    onModeChange('view');
+  }
+  isLibraryOpen.value = true;
+}
+
+function closeLibrary(): void {
+  isLibraryOpen.value = false;
+}
+
+function onOpenGlossaryFromLibrary(glossaryName: string): void {
+  pendingGlossaryName.value = glossaryName;
+  isLibraryOpen.value = false;
+  onModeChange('view');
+  void loadScopes();
+}
+
+function onLibraryOntologyCreated(_ontology: { id: string }): void {
+  void loadScopes();
+}
+
+function onLibraryOntologyApplied(_ontology: { id: string }): void {
+  void loadScopes();
+}
+
+function onOpenLibraryOntology(ontology: { id: string }): void {
+  isLibraryOpen.value = false;
+  onModeChange('view');
+  void applyScope({ kind: 'ontology', ontologyId: ontology.id });
+}
+
+const nativeLibraryProps = computed(() => ({
+  ontologies: ontologies.value,
+  initialOntology: isNativeOntology.value ? ontology.value ?? undefined : undefined,
+  canCreate: canCreateOntology.value,
+  onCreated: onLibraryOntologyCreated,
+  onApplied: onLibraryOntologyApplied,
+  onOpenOntology: onOpenLibraryOntology,
+}));
+
 const creating = ref(false);
 const formError = ref('');
 const createForm = ref({ name: '', displayName: '', description: '', iri: '', namespace: '' });
@@ -1270,6 +1315,18 @@ watch(
   },
 );
 
+watch([glossaries, pendingGlossaryName], () => {
+  const name = pendingGlossaryName.value;
+  if (!name) {
+    return;
+  }
+  const found = glossaries.value.find((item) => item.name === name);
+  if (found) {
+    pendingGlossaryName.value = undefined;
+    void applyScope({ kind: 'glossaries', glossaryId: found.id });
+  }
+});
+
 onMounted(() => {
   void (async () => {
     await loadScopes();
@@ -1286,6 +1343,15 @@ onMounted(() => {
   <div data-testid="ontology-explorer" data-tour-step="ontology-studio" data-tour-page>
     <OntologyStudioHeader :modes="modeTabs" :mode="mode" @mode-change="onModeChange">
       <template #actions>
+        <Button
+          data-testid="ontology-library-trigger"
+          aria-haspopup="dialog"
+          :aria-label="t('label.library')"
+          :title="t('label.library')"
+          @click="openLibrary"
+        >
+          {{ t('label.library') }}
+        </Button>
         <OntologyImportExportMenu
           v-if="isNativeOntology && ontology"
           kind="ontology"
@@ -1337,6 +1403,17 @@ onMounted(() => {
       :initial-tab="publicationTab"
       @close="closePublication"
       @published="onPublicationPublished"
+    />
+    <OntologyLibrary
+      v-if="isLibraryOpen && isGlossaryScope"
+      :can-install="Boolean(permissionStore.isAdminUser)"
+      @close="closeLibrary"
+      @open-glossary="onOpenGlossaryFromLibrary"
+    />
+    <OntologyLibrary
+      v-else-if="isLibraryOpen"
+      :native="nativeLibraryProps"
+      @close="closeLibrary"
     />
     <OntologyStudioSubBar
       v-if="showSubBar"
@@ -1403,9 +1480,19 @@ onMounted(() => {
       :description="t('ontology.empty')"
       data-testid="ontology-empty"
     >
-      <Button v-if="canCreateOntology" type="primary" data-testid="ontology-empty-create" @click="showCreateModal = true">
-        {{ t('ontology.create') }}
-      </Button>
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 12px">
+        <Button
+          type="primary"
+          data-testid="ontology-empty-library"
+          :disabled="!canCreateOntology"
+          @click="openLibrary"
+        >
+          {{ t('label.install-from-library') }}
+        </Button>
+        <Button v-if="canCreateOntology" type="primary" data-testid="ontology-empty-create" @click="showCreateModal = true">
+          {{ t('ontology.create') }}
+        </Button>
+      </div>
     </Empty>
     <Card v-if="graphError" data-testid="ontology-graph-error" style="margin-bottom: 16px">
       <Typography.Text type="danger">{{ graphError }}</Typography.Text>
