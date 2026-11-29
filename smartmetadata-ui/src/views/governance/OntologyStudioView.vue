@@ -66,7 +66,7 @@ const mine = computed(() => !!lock.value && lock.value.sessionId === sessionId.v
 
 async function loadOntologies(): Promise<void> {
   try {
-    const page = await listOntologies({ limit: 100 });
+    const page = await listOntologies({ limit: 100, fields: 'publicationStatus' });
     ontologies.value = page.data;
     // Stage 2: the explorer's inspector Edit action deep-links here with
     // ?ontology=<id>; preselect it when it is in the loaded page.

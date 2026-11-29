@@ -63,7 +63,7 @@ describe('ontology API', () => {
               fullyQualifiedName: 'sales-ontology',
               iri: 'https://example.com/sales',
               namespace: 'https://example.com/sales#',
-              publicationStatus: 'Published',
+              publicationStatus: { unpublishedChanges: 0, latest: { stage: 'Published', semanticVersion: '1.0.0' } },
               owners: [{ name: 'alice' }],
             },
           ],
@@ -74,7 +74,7 @@ describe('ontology API', () => {
     const page = await listOntologies({ limit: 100 });
     expect(lastFetch().url).toContain('/api/v1/ontologies');
     expect(page.data[0]?.displayName).toBe('Sales Ontology');
-    expect(page.data[0]?.publicationStatus).toBe('Published');
+    expect(page.data[0]?.publicationStatus?.latest?.stage).toBe('Published');
     expect(page.data[0]?.owners[0]?.name).toBe('alice');
   });
 

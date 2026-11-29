@@ -162,7 +162,7 @@ function stubFetch(
           description: 'Sales concepts',
           iri: 'https://example.com/sales',
           namespace: 'https://example.com/sales#',
-          publicationStatus: 'Published',
+          publicationStatus: { unpublishedChanges: 0, latest: { stage: 'Published' } },
           owners: [{ name: 'alice' }],
           reviewers: [{ name: 'bob' }],
         });

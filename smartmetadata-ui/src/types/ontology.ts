@@ -29,8 +29,24 @@ export interface Ontology {
   iri?: string;
   namespace?: string;
   layer?: string;
-  publicationStatus?: string;
+  publicationStatus?: OntologyPublicationStatus;
   deleted?: boolean;
+}
+
+export interface OntologyPublicationPointer {
+  releaseId?: string;
+  releaseRevision?: number;
+  semanticVersion?: string;
+  stage?: string;
+  activatedAt?: number;
+}
+
+/** Official type/ontologyPublicationStatus.json on the entity field. */
+export interface OntologyPublicationStatus {
+  unpublishedChanges?: number;
+  reviewLock?: Record<string, unknown>;
+  latest?: OntologyPublicationPointer;
+  active?: OntologyPublicationPointer;
 }
 
 export interface OntologyConcept {

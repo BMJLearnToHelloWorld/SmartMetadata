@@ -46,6 +46,7 @@ export interface ListOntologiesQuery {
   limit?: number;
   after?: string;
   before?: string;
+  fields?: string;
 }
 
 export interface ListOntologyDefinitionsQuery {
@@ -64,6 +65,34 @@ function refName(value: unknown): string | undefined {
     return undefined;
   }
   return asString(record.displayName) || asString(record.name) || undefined;
+}
+
+
+function mapPublicationPointer(raw: unknown): OntologyPublicationPointer | undefined {
+  const rec = asRecord(raw);
+  if (!rec) {
+    return undefined;
+  }
+  return {
+    releaseId: asString(rec.releaseId) || undefined,
+    releaseRevision: asNumber(rec.releaseRevision),
+    semanticVersion: asString(rec.semanticVersion) || undefined,
+    stage: asString(rec.stage) || undefined,
+    activatedAt: asNumber(rec.activatedAt),
+  };
+}
+
+function mapPublicationStatus(raw: unknown): OntologyPublicationStatus | undefined {
+  const rec = asRecord(raw);
+  if (!rec) {
+    return undefined;
+  }
+  return {
+    unpublishedChanges: asNumber(rec.unpublishedChanges),
+    reviewLock: asRecord(rec.reviewLock) ?? undefined,
+    latest: mapPublicationPointer(rec.latest),
+    active: mapPublicationPointer(rec.active),
+  };
 }
 
 function mapOntology(raw: Record<string, unknown>): Ontology | null {
@@ -86,7 +115,7 @@ function mapOntology(raw: Record<string, unknown>): Ontology | null {
     iri: asString(raw.iri) || undefined,
     namespace: asString(raw.namespace) || undefined,
     layer: asString(raw.layer) || undefined,
-    publicationStatus: asString(raw.publicationStatus) || undefined,
+    publicationStatus: mapPublicationStatus(raw.publicationStatus),
     deleted: asBoolean(raw.deleted) ?? undefined,
   };
 }
@@ -200,6 +229,7 @@ export function listOntologies(query: ListOntologiesQuery = {}): Promise<Paged<O
       limit: query.limit,
       after: query.after,
       before: query.before,
+      fields: query.fields,
     },
   }).then((payload) => parsePaged(payload, mapOntology));
 }
@@ -207,7 +237,7 @@ export function listOntologies(query: ListOntologiesQuery = {}): Promise<Paged<O
 export async function getOntology(id: string): Promise<Ontology> {
   const raw = await apiRequest<Record<string, unknown>>(
     `${ONTOLOGIES_PATH}/${encodeURIComponent(id)}`,
-    { query: { fields: 'owners,reviewers' } },
+    { query: { fields: 'owners,reviewers,publicationStatus' } },
   );
   const mapped = mapOntology(asRecord(raw) ?? {});
   if (!mapped) {

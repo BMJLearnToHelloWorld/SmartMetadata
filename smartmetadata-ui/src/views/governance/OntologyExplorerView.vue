@@ -9,6 +9,16 @@ import { useRoute, useRouter } from 'vue-router';
 import { Button, Card, Empty, Form, Input, Radio, Select, Space, Typography, message } from 'ant-design-vue';
 import FormModal from '@/components/shared/FormModal.vue';
 import OntologyStudioHeader from '@/features/ontology/OntologyStudioHeader.vue';
+import OntologyPublicationModal from '@/features/ontology/OntologyPublicationModal.vue';
+import OntologyVersionChip from '@/features/ontology/OntologyVersionChip.vue';
+import { useOntologyUnpublishedCount } from '@/features/ontology/useOntologyUnpublishedCount';
+import {
+  isPublicationTriggerDisabled,
+  publicationPendingCountText,
+  shouldShowPublicationTrigger,
+  type PublicationTab,
+} from '@/features/ontology/ontologyPublication';
+import { useAuthStore } from '@/stores/auth';
 import OntologyStudioQueryConsole from '@/features/ontology/OntologyStudioQueryConsole.vue';
 import OntologyVisualQueryBuilder from '@/features/ontology/OntologyVisualQueryBuilder.vue';
 import OntologyStudioView from '@/views/governance/OntologyStudioView.vue';
@@ -107,6 +117,7 @@ const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const permissionStore = usePermissionStore();
+const authStore = useAuthStore();
 
 /**
  * Ontology browser (official pages/OntologyExplorerPage, view mode):
@@ -361,6 +372,77 @@ const ontologyOps = ref<Record<string, boolean>>({});
 const canCreateOntology = computed(
   () => permissionStore.isAdminUser || ontologyOps.value.Create === true,
 );
+
+
+const hasLoadedOntologies = ref(false);
+const isAllOntologies = computed(() => scope.value.kind === 'allOntologies');
+const publicationTab = ref<PublicationTab>('changes');
+const isPublicationOpen = ref(false);
+const currentUserId = computed(() => authStore.user?.id as string | undefined);
+const unpublishedCount = useOntologyUnpublishedCount(
+  ontologies,
+  computed(() => isAllOntologies.value),
+  currentUserId,
+);
+const selectedPublicationStatus = computed(() => ontology.value?.publicationStatus);
+const showPublicationTrigger = computed(() =>
+  shouldShowPublicationTrigger({
+    hasSelectedOntology: Boolean(ontology.value),
+    isAllOntologies: isAllOntologies.value,
+    isCatalogEmpty: !scopesLoading.value && ontologies.value.length === 0,
+    isFirstListLoading: isAllOntologies.value && scopesLoading.value && !hasLoadedOntologies.value,
+  }),
+);
+const publicationTriggerDisabled = computed(() =>
+  isPublicationTriggerDisabled(isAllOntologies.value, Boolean(errorMessage.value)),
+);
+const publicationPendingLabel = computed(() =>
+  publicationPendingCountText(
+    {
+      isAllOntologies: isAllOntologies.value,
+      isOntologyError: Boolean(errorMessage.value),
+      isOntologyLoading: scopesLoading.value,
+      unpublishedCount: unpublishedCount.value,
+      publicationStatus: selectedPublicationStatus.value,
+    },
+    t,
+  ),
+);
+const nativeOntologyPermission = ref<Record<string, boolean>>({});
+watch(
+  () => ontology.value?.id,
+  async (id) => {
+    if (!id) {
+      nativeOntologyPermission.value = {};
+      return;
+    }
+    try {
+      nativeOntologyPermission.value = await permissionStore.getEntityPermissionById('ontology', id);
+    } catch {
+      nativeOntologyPermission.value = {};
+    }
+  },
+  { immediate: true },
+);
+const canEditNativeOntology = computed(
+  () => permissionStore.isAdminUser || nativeOntologyPermission.value.EditAll === true,
+);
+
+function openPublication(tab: PublicationTab): void {
+  publicationTab.value = tab;
+  isPublicationOpen.value = true;
+}
+
+function closePublication(): void {
+  isPublicationOpen.value = false;
+}
+
+function onPublicationPublished(): void {
+  void loadScopes();
+  if (ontology.value?.id) {
+    void applyScope(scope.value, { updateRoute: false });
+  }
+}
 
 async function loadCreateGate(): Promise<void> {
   try {
@@ -1107,6 +1189,7 @@ async function loadScopes(): Promise<void> {
     ontologies.value = [];
   } finally {
     scopesLoading.value = false;
+    hasLoadedOntologies.value = true;
   }
   try {
     glossaries.value = await listAllGlossaries();
@@ -1171,6 +1254,21 @@ onMounted(() => {
   <div data-testid="ontology-explorer" data-tour-step="ontology-studio" data-tour-page>
     <OntologyStudioHeader :modes="modeTabs" :mode="mode" @mode-change="onModeChange">
       <template #actions>
+        <OntologyVersionChip
+          v-if="ontology && showPublicationTrigger"
+          :status="selectedPublicationStatus"
+          :disabled="scopesLoading || Boolean(errorMessage)"
+          @press="openPublication('releases')"
+        />
+        <Button
+          v-if="showPublicationTrigger"
+          type="primary"
+          data-testid="ontology-publication-trigger"
+          :disabled="publicationTriggerDisabled"
+          @click="openPublication('changes')"
+        >
+          {{ t('label.publish') }} ({{ publicationPendingLabel }})
+        </Button>
         <Button
           v-if="mode === 'query' && (isNativeOntology || isRdfEnabled)"
           type="primary"
@@ -1181,6 +1279,16 @@ onMounted(() => {
         </Button>
       </template>
     </OntologyStudioHeader>
+
+    <OntologyPublicationModal
+      v-if="isPublicationOpen && (ontology || isAllOntologies)"
+      :can-edit="ontology ? canEditNativeOntology : false"
+      :ontology="ontology ?? undefined"
+      :ontologies="isAllOntologies && !ontology ? ontologies : undefined"
+      :initial-tab="publicationTab"
+      @close="closePublication"
+      @published="onPublicationPublished"
+    />
     <div v-show="mode === 'view'" data-testid="ontology-studio-view-surface">
     <Typography.Text v-if="errorMessage" type="danger" data-testid="ontology-error">
       {{ errorMessage }}
@@ -1423,8 +1531,7 @@ onMounted(() => {
           <Typography.Text v-if="ontology.iri">{{ t('ontology.iri') }}: {{ ontology.iri }}</Typography.Text>
           <Typography.Text v-if="ontology.namespace">{{ t('ontology.namespace') }}: {{ ontology.namespace }}</Typography.Text>
           <Typography.Text v-if="ontology.layer">{{ t('ontology.layer') }}: {{ ontology.layer }}</Typography.Text>
-          <Typography.Text v-if="ontology.publicationStatus">{{ t('ontology.publicationStatus') }}: {{ ontology.publicationStatus }}</Typography.Text>
-          <Typography.Text v-if="ontology.owners.length > 0">{{ t('ontology.owners') }}: {{ joinRefNames(ontology.owners) }}</Typography.Text>
+            <Typography.Text v-if="ontology.owners.length > 0">{{ t('ontology.owners') }}: {{ joinRefNames(ontology.owners) }}</Typography.Text>
           <Typography.Text v-if="ontology.reviewers.length > 0">{{ t('ontology.reviewers') }}: {{ joinRefNames(ontology.reviewers) }}</Typography.Text>
         </Space>
       </Card>
