@@ -554,4 +554,27 @@ describe('MetricsListView', () => {
     expect(wrapper.find('[data-testid="metrics-bulk-bar"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="metrics-bulk-delete-button"]').exists()).toBe(false);
   });
+
+  it('uses the official fixed page size of 20 and hides pagination on a short page', async () => {
+    const { wrapper } = await mountView();
+    expect(getMetricHierarchy).toHaveBeenCalledWith(expect.objectContaining({ limit: 20, offset: 0 }));
+    expect(wrapper.find('[data-testid="metric-page-next"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="metrics-page-size"]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('shows official previous/next pagination when there is more than one page', async () => {
+    getMetricHierarchy.mockResolvedValue(
+      hierarchyPage([groupItem, { kind: 'metric', metric: parentMetric }], 41),
+    );
+    const { wrapper } = await mountView();
+    expect(wrapper.get('[data-testid="metric-page-indicator"]').text()).toMatch(/1/);
+    expect(wrapper.get('[data-testid="metric-page-previous"]').attributes('disabled')).toBeDefined();
+    await wrapper.get('[data-testid="metric-page-next"]').trigger('click');
+    await flushPromises();
+    expect(getMetricHierarchy).toHaveBeenLastCalledWith(
+      expect.objectContaining({ limit: 20, offset: 20 }),
+    );
+    wrapper.unmount();
+  });
 });
