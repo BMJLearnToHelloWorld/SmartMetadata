@@ -40,7 +40,7 @@ import { resolveWidgetLayout, isLargeWidget } from '@/composables/customizeWidge
 import { findCustomizedTabEntry, useCustomPages } from '@/composables/useCustomPages';
 import { isUnconditionalMountTab, isWidgetLayoutTab } from '@/views/admin/persona/editors/customizePageData';
 import type { WidgetConfig } from '@/views/admin/persona/editors/customizeTypes';
-import AssetActivityPanel from '@/features/crud/AssetActivityPanel.vue';
+import ActivityFeedTab from '@/features/activity/ActivityFeedTab.vue';
 import AssetsTabs from '@/features/governance/AssetsTabs.vue';
 import AssetSelectionModal from '@/features/governance/AssetSelectionModal.vue';
 import ExplorePreview from '@/features/explore/ExplorePreview.vue';
@@ -738,7 +738,8 @@ const manageMenuItems = computed<GovernanceManageMenuItem[]>(() => {
       <Empty v-else data-testid="asset-tab-residual" :description="t('asset.tabResidual.tagAssets')" />
     </template>
     <template #activity_feed>
-      <AssetActivityPanel
+      <ActivityFeedTab
+        :active="activeTab === 'activity_feed' || activeTab === 'activity'"
         :activity="activity"
         :conversations="conversations"
         :collaboration-error="collaborationError"

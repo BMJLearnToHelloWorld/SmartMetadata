@@ -50,7 +50,7 @@ import { resolveWidgetLayout, isLargeWidget } from '@/composables/customizeWidge
 import { getCustomPropertiesWidgetSettings } from '@/views/admin/persona/editors/customPropertiesWidgetSettings';
 import { findCustomizedTabEntry, getDetailsTabWithNewLabel, useCustomPages } from '@/composables/useCustomPages';
 import { isWidgetLayoutTab } from '@/views/admin/persona/editors/customizePageData';
-import AssetActivityPanel from '@/features/crud/AssetActivityPanel.vue';
+import ActivityFeedTab from '@/features/activity/ActivityFeedTab.vue';
 import AssetCustomPropertiesPanel from '@/features/crud/AssetCustomPropertiesPanel.vue';
 import EntityDetailShell from '@/features/crud/EntityDetailShell.vue';
 import AssetsTabs from '@/features/governance/AssetsTabs.vue';
@@ -1094,8 +1094,9 @@ onMounted(() => {
           </div>
         </template>
       </GenericTab>
-      <AssetActivityPanel
+      <ActivityFeedTab
         v-else
+        :active="activeTab === 'activity_feed' || activeTab === 'activity'"
         :activity="activity"
         :conversations="conversations"
         :collaboration-error="collaborationError"

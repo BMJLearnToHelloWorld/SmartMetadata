@@ -279,8 +279,11 @@ describe('GlossaryDetailView', () => {
     expect(wrapper.find('[data-testid="asset-activity-table"]').exists()).toBe(true);
     expect(wrapper.text()).toContain('Glossary created');
     expect(wrapper.text()).toContain('Hello glossary');
-    expect(wrapper.find('[data-testid="glossary-tasks-table"]').exists()).toBe(true);
-    expect(wrapper.text()).toContain('Review glossary');
+    expect(wrapper.find('[data-testid="activity-feed-tab"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="activity-feed-left-panel-all"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="activity-feed-left-panel-tasks"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="glossary-tasks-table"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="task-feed-card"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="glossary-activity-residual"]').exists()).toBe(false);
   });
 
@@ -583,7 +586,8 @@ describe('GlossaryDetailView persona tab customization (C-4)', () => {
     const tabs = wrapper.find('[data-testid="glossary-tabs"]');
     expect(tabs.findAll('.ant-tabs-tab-active')).toHaveLength(1);
     expect(wrapper.findAll('.ant-tabs-tabpane-active')).toHaveLength(1);
-    expect(wrapper.find('[data-testid="glossary-tasks-empty"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="activity-feed-tab"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="glossary-tasks-empty"]').exists()).toBe(false);
     const activityCalls = vi
       .mocked(fetch)
       .mock.calls.filter((call) => String(call[0]).includes('/api/v1/activity/'));

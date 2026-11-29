@@ -180,6 +180,7 @@ function mapTask(raw: Record<string, unknown>): CollaborationTask | null {
   const isReview = asString(raw.type) === 'MemoryConflictReview';
   return {
     id,
+    taskId: asString(raw.taskId) || undefined,
     name: asString(raw.name) || undefined,
     displayName: asString(raw.displayName) || undefined,
     description: asString(raw.description) || undefined,
@@ -190,6 +191,7 @@ function mapTask(raw: Record<string, unknown>): CollaborationTask | null {
     about: mapEntityRefs(raw.about ? [raw.about] : [])[0],
     assignees: mapEntityRefs(raw.assignees),
     createdBy: mapEntityRefs(raw.createdBy ? [raw.createdBy] : [])[0],
+    createdAt: asNumber(raw.createdAt),
     comments: mapComments(raw.comments),
     payload: isDar ? mapDataAccessPayload(raw.payload) : undefined,
     suggestionPayload: isDar ? undefined : parseTaskSuggestionPayload(raw.payload),

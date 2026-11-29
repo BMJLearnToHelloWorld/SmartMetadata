@@ -20,7 +20,7 @@ import WidgetTagsCell from '@/components/shared/widgets/WidgetTagsCell.vue';
 import WidgetTierCell from '@/components/shared/widgets/WidgetTierCell.vue';
 import { useEntityPermissions } from '@/composables/useEntityPermissions';
 import { usePermissionStore } from '@/stores/permissions';
-import AssetActivityPanel from '@/features/crud/AssetActivityPanel.vue';
+import ActivityFeedTab from '@/features/activity/ActivityFeedTab.vue';
 import FormModal from '@/components/shared/FormModal.vue';
 import { createGlossary, deleteGlossary, exportGlossaryInCSVFormat, getGlossary, listGlossaries, patchGlossary, updateGlossary } from '@/api/glossaries';
 import { setFieldPatch } from '@/admin/jsonPatch';
@@ -276,7 +276,6 @@ watch(
 // glossary, never eagerly on the terms tab.
 const activityEvents = ref<ActivityEvent[]>([]);
 const activityConversations = ref<Conversation[]>([]);
-const activityTasks = ref<CollaborationTask[]>([]);
 const activityError = ref('');
 const activityLoadedFor = ref('');
 const activityLoading = ref(false);
@@ -319,18 +318,14 @@ async function loadActivity(): Promise<void> {
   activityLoading.value = true;
   activityError.value = '';
   try {
-    const [activityPage, conversationPage, taskPage] = await Promise.all([
+    const [activityPage, conversationPage] = await Promise.all([
       listEntityActivity('glossary', fqn).catch(() => ({ data: [] as ActivityEvent[] })),
       listConversations({ entityLink: toEntityLink('glossary', fqn), limit: 20 }).catch(
         () => ({ data: [] as Conversation[] }),
       ),
-      listTasks({ aboutEntity: toEntityLink('glossary', fqn), limit: 20 }).catch(
-        () => ({ data: [] as CollaborationTask[] }),
-      ),
     ]);
     activityEvents.value = activityPage.data;
     activityConversations.value = conversationPage.data;
-    activityTasks.value = taskPage.data;
     activityLoadedFor.value = current?.id ?? '';
   } catch (error) {
     activityError.value = error instanceof Error ? error.message : t('crud.loadFailed');
@@ -422,7 +417,7 @@ const activeId = computed(() => props.id || glossary.value?.id || '');
  *  tasks) once loaded — never a hard-coded 0. The relations pane stays
  *  an honest residual (see the A3 note below). */
 const activityCount = computed(
-  () => activityEvents.value.length + activityConversations.value.length + activityTasks.value.length,
+  () => activityEvents.value.length + activityConversations.value.length,
 );
 // C-4 consume side: the selected persona's Glossary page replaces
 // these tabs (official `getDetailsTabWithNewLabel` — see
@@ -560,7 +555,6 @@ async function loadDetail(id: string): Promise<void> {
   residualNotes.value = [];
   activityEvents.value = [];
   activityConversations.value = [];
-  activityTasks.value = [];
   activityError.value = '';
   activityLoadedFor.value = '';
   relationsGraph.value = null;
@@ -1148,37 +1142,13 @@ onMounted(() => {
               <template v-else-if="isActivityTab(tab.key)">
                 <Spin :spinning="activityLoading" data-testid="glossary-activity-loading">
                   <Alert v-if="activityError" type="error" show-icon :message="activityError" />
-                  <AssetActivityPanel
+                  <ActivityFeedTab
+                    :active="isActivityTab(activeTab)"
                     :activity="activityEvents"
                     :conversations="activityConversations"
                     :collaboration-error="''"
                     entity-type="glossary"
                     :fqn="glossary.fullyQualifiedName || glossary.name"
-                  />
-                  <Typography.Title :level="5" style="margin-top: 24px">
-                    {{ t('governance.glossaries.tasksTitle') }}
-                  </Typography.Title>
-                  <Table
-                    row-key="id"
-                    data-testid="glossary-tasks-table"
-                    :columns="[
-                      { title: t('crud.name'), dataIndex: 'displayName', key: 'name' },
-                      { title: t('governance.glossaries.taskType'), dataIndex: 'type', key: 'type' },
-                      { title: t('governance.glossaries.taskStatus'), dataIndex: 'status', key: 'status' },
-                    ]"
-                    :data-source="
-                      activityTasks.map((task) => ({
-                        ...task,
-                        displayName: task.displayName || task.name || task.id,
-                      }))
-                    "
-                    :pagination="false"
-                    size="small"
-                  />
-                  <Empty
-                    v-if="!activityLoading && !activityTasks.length"
-                    :description="t('governance.glossaries.tasksEmpty')"
-                    data-testid="glossary-tasks-empty"
                   />
                 </Spin>
               </template>

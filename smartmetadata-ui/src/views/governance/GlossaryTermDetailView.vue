@@ -57,7 +57,7 @@ import AssetsTabs from '@/features/governance/AssetsTabs.vue';
 import AssetSelectionModal from '@/features/governance/AssetSelectionModal.vue';
 import GlossaryTermTab from '@/features/governance/GlossaryTermTab.vue';
 import ExplorePreview from '@/features/explore/ExplorePreview.vue';
-import AssetActivityPanel from '@/features/crud/AssetActivityPanel.vue';
+import ActivityFeedTab from '@/features/activity/ActivityFeedTab.vue';
 import AssetCustomPropertiesPanel from '@/features/crud/AssetCustomPropertiesPanel.vue';
 import CustomPropertiesEditModal from '@/features/crud/CustomPropertiesEditModal.vue';
 import OntologyTermRelationsGraph from '@/features/ontology/OntologyTermRelationsGraph.vue';
@@ -1019,7 +1019,8 @@ const manageMenuItems = computed<GovernanceManageMenuItem[]>(() => {
       </div>
     </template>
     <template #activity_feed>
-      <AssetActivityPanel
+      <ActivityFeedTab
+        :active="activeTab === 'activity_feed' || activeTab === 'activity'"
         :activity="activity"
         :conversations="conversations"
         :collaboration-error="collaborationError"
