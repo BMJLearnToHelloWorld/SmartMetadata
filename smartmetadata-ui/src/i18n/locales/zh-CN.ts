@@ -24,6 +24,7 @@ const zhCN = {
     'add-to-bundle-suite': '添加到Bundle Suite',
     'add-to-existing-bundle-suite': '添加到现有Bundle Suite',
     advanced: '高级',
+    ai: 'AI',
     'bundle-test-case-selected-count': '已选择 {count} 个测试用例',
     'all-time': '全部时间',
     'approved': '已批准',
@@ -589,6 +590,7 @@ const zhCN = {
     'metric-plural': '指标',
     'ml-model': '机器学习模型',
     'ml-model-plural': '机器学习模型',
+    mode: '模式',
     month: '月',
     more: '更多',
     'move-entity-to-root': '将{entity}移动到根目录',
@@ -654,6 +656,7 @@ const zhCN = {
     'owner-lowercase-plural': '业主',
     'owner-plural': '所有者',
     'of-lowercase': '共',
+    'ontology-studio': '本体工作室',
     page: '页面',
     'page-plural': '页面',
     parent: '父级',
@@ -1043,6 +1046,9 @@ const zhCN = {
   },
   message: {
 
+    'knowledge-graph-disabled-description': '此服务器未启用 RDF 知识图谱。请让管理员启用 RDF（Apache Jena Fuseki），以运行 SPARQL 查询并使用 AI 助手。',
+    'knowledge-graph-disabled-heading': 'SPARQL 查询不可用',
+    'ontology-studio-description': '为业务概念及其相互关系建模。',
     'import-ontology-help': '从 RDF/OWL 本体文件导入术语及其关系。',
     'rename-entity': '重命名该{entity}。',
     'edit-entity-style-description': '编辑该{entity}的样式。',

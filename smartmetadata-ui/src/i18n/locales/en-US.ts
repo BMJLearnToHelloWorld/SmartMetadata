@@ -24,6 +24,7 @@ const enUS = {
     'add-to-bundle-suite': 'Add to Bundle Suite',
     'add-to-existing-bundle-suite': 'Add to Existing Bundle Suite',
     advanced: 'Advanced',
+    ai: 'AI',
     'bundle-test-case-selected-count': '{count} test case(s) selected',
     'all-time': 'All time',
     'approved': 'Approved',
@@ -590,6 +591,7 @@ const enUS = {
     'metric-plural': 'Metrics',
     'ml-model': 'ML Model',
     'ml-model-plural': 'ML Models',
+    mode: 'Mode',
     month: 'Month',
     more: 'More',
     'move-entity-to-root': 'Move {entity} to root',
@@ -655,6 +657,7 @@ const enUS = {
     'owner-lowercase-plural': 'owners',
     'owner-plural': 'Owners',
     'of-lowercase': 'of',
+    'ontology-studio': 'Ontology Studio',
     page: 'Page',
     'page-plural': 'Pages',
     parent: 'Parent',
@@ -1044,6 +1047,9 @@ const enUS = {
   },
   message: {
 
+    'knowledge-graph-disabled-description': 'This server does not have the RDF knowledge graph enabled. Ask your administrator to enable RDF (Apache Jena Fuseki) to run SPARQL queries and use the AI assistant.',
+    'knowledge-graph-disabled-heading': 'SPARQL queries are unavailable',
+    'ontology-studio-description': 'Model business concepts and how they relate.',
     'import-ontology-help': 'Import glossary terms and relationships from an RDF/OWL ontology file.',
     'rename-entity': 'Rename the {entity}.',
     'edit-entity-style-description': 'Edit the style for this {entity}.',

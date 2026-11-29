@@ -371,6 +371,8 @@ describe('settings route-pattern manifest (§4.5)', () => {
     });
     expect(router.resolve('/update-tags/table/svc.db.schema.orders').name).toBe('update-tags');
     expect(router.resolve('/governance/ontology').name).toBe('ontology-explorer');
+    // Leftover /govern/ontology/studio stays a named resolver onto the
+    // official shell; Vue Router resolve() does not run the replace.
     expect(router.resolve('/govern/ontology/studio').name).toBe('ontology-studio');
   });
 

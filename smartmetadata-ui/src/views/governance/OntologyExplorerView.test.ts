@@ -87,6 +87,7 @@ type PermissionEntries = Array<{ operation: string; access: string }>;
 function stubFetch(
   onPost?: (url: string, init?: RequestInit) => Response,
   permissions?: { glossary?: PermissionEntries; glossaryTerm?: PermissionEntries; ontology?: PermissionEntries },
+  rdf?: { enabled?: boolean; aiEnabled?: boolean },
 ): void {
   vi.stubGlobal(
     'fetch',
@@ -164,6 +165,12 @@ function stubFetch(
           publicationStatus: 'Published',
           owners: [{ name: 'alice' }],
           reviewers: [{ name: 'bob' }],
+        });
+      }
+      if (url.includes('/v1/rdf/status')) {
+        return jsonResponse({
+          enabled: rdf?.enabled === true,
+          aiEnabled: rdf?.aiEnabled === true,
         });
       }
       if (url.includes('/v1/ontologies')) {
@@ -464,23 +471,26 @@ describe('OntologyExplorerView', () => {
     expect(wrapper.find('[data-testid="ontology-graph-canvas"]').exists()).toBe(false);
   });
 
-  it('shows the studio entry when any one E-D6 grant holds (ADR:2026-11-08-ontology-browser-studio-gate)', { timeout: 15000 }, async () => {
+  it('shows the official edit mode tab when any one E-D6 grant holds (ADR:2026-11-08-ontology-browser-studio-gate)', { timeout: 15000 }, async () => {
     const wrapper = await mountAt('/governance/ontology', () =>
       stubFetch(undefined, { glossary: [{ operation: 'EditAll', access: 'allow' }] }),
     );
-    expect(wrapper.find('[data-testid="ontology-open-studio"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="mode-tab-edit"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="ontology-open-studio"]').exists()).toBe(false);
   });
 
-  it('shows the studio entry for the EditEntityRelationship item alone', { timeout: 15000 }, async () => {
+  it('shows the official edit mode tab for the EditEntityRelationship item alone', { timeout: 15000 }, async () => {
     const wrapper = await mountAt('/governance/ontology', () =>
       stubFetch(undefined, { glossaryTerm: [{ operation: 'EditEntityRelationship', access: 'allow' }] }),
     );
-    expect(wrapper.find('[data-testid="ontology-open-studio"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="mode-tab-edit"]').exists()).toBe(true);
   });
 
-  it('hides the studio entry when no E-D6 grant holds, and when the permission call fails', { timeout: 15000 }, async () => {
+  it('hides the official edit mode tab when no E-D6 grant holds, and when the permission call fails', { timeout: 15000 }, async () => {
     const denied = await mountAt('/governance/ontology', () => stubFetch());
-    expect(denied.find('[data-testid="ontology-open-studio"]').exists()).toBe(false);
+    expect(denied.find('[data-testid="mode-tab-edit"]').exists()).toBe(false);
+    expect(denied.find('[data-testid="mode-tab-view"]').exists()).toBe(true);
+    expect(denied.find('[data-testid="mode-tab-query"]').exists()).toBe(true);
     denied.unmount();
     vi.stubGlobal(
       'fetch',
@@ -506,7 +516,54 @@ describe('OntologyExplorerView', () => {
     });
     await flushPromises();
     await flushPromises();
-    expect(errored.find('[data-testid="ontology-open-studio"]').exists()).toBe(false);
+    expect(errored.find('[data-testid="mode-tab-edit"]').exists()).toBe(false);
+  });
+
+  it('keeps official view and query tabs and shows the RDF-disabled notice when RDF is off', { timeout: 15000 }, async () => {
+    const wrapper = await mountAt('/governance/ontology', () => stubFetch());
+    expect(wrapper.find('[data-testid="ontology-studio-header"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="mode-tab-view"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="mode-tab-query"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="mode-tab-ai"]').exists()).toBe(false);
+    await wrapper.find('[data-testid="mode-tab-query"]').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('[data-testid="ontology-rdf-disabled-notice"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="ontology-studio-query-residual"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="ontology-studio-view-surface"]').isVisible()).toBe(false);
+  });
+
+  it('does not invent a query console when RDF is on; the official console remains a documented residual', { timeout: 15000 }, async () => {
+    const wrapper = await mountAt('/governance/ontology', () => stubFetch(undefined, undefined, { enabled: true }));
+    await wrapper.find('[data-testid="mode-tab-query"]').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('[data-testid="ontology-rdf-disabled-notice"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="ontology-studio-query-residual"]').exists()).toBe(true);
+  });
+
+  it('embeds leftover edit surfaces in the official shell when the edit tab is opened', { timeout: 15000 }, async () => {
+    const wrapper = await mountAt('/governance/ontology?ontology=o1', () =>
+      stubFetch(undefined, { glossary: [{ operation: 'EditAll', access: 'allow' }] }),
+    );
+    await wrapper.find('[data-testid="mode-tab-edit"]').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('[data-testid="ontology-studio"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="ontology-studio-view-surface"]').isVisible()).toBe(false);
+  });
+
+  it('adds the official AI tab only when rdf status reports aiEnabled', { timeout: 15000 }, async () => {
+    const wrapper = await mountAt('/governance/ontology', () =>
+      stubFetch(undefined, undefined, { enabled: true, aiEnabled: true }),
+    );
+    expect(wrapper.find('[data-testid="mode-tab-ai"]').exists()).toBe(true);
+    await wrapper.find('[data-testid="mode-tab-ai"]').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('[data-testid="ontology-studio-ai-surface"]').exists()).toBe(true);
+  });
+
+  it('opens review from official ?draft= without inventing a ?mode= query', { timeout: 15000 }, async () => {
+    const wrapper = await mountAt('/governance/ontology?draft=draft-1', () => stubFetch());
+    expect(wrapper.find('[data-testid="ontology-studio-review-surface"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="ontology-studio-view-surface"]').isVisible()).toBe(false);
   });
 
   it('shows the capacity placeholder past 2000 definitions and opens one ontology from it', { timeout: 15000 }, async () => {

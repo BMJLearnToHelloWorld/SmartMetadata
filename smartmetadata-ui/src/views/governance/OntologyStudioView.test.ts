@@ -115,4 +115,12 @@ describe('OntologyStudioView', () => {
     await flushPromises();
     expect(wrapper.find('.ant-select-selection-item').text()).toContain('Onto');
   });
+
+  it('hides the leftover page title when embedded in the official Studio shell', async () => {
+    const wrapper = await mountStudio();
+    await flushPromises();
+    expect(wrapper.find('h3').exists()).toBe(true);
+    await wrapper.setProps({ embedded: true });
+    expect(wrapper.find('h3').exists()).toBe(false);
+  });
 });

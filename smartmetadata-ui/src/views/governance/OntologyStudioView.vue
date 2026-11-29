@@ -23,6 +23,7 @@ import PublicationPanel from '@/features/ontology/PublicationPanel.vue';
 import ReasoningPanel from '@/features/ontology/ReasoningPanel.vue';
 import ReviewTasksPanel from '@/features/ontology/ReviewTasksPanel.vue';
 
+const props = withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false });
 const { t } = useI18n();
 const route = useRoute();
 const permissionStore = usePermissionStore();
@@ -118,8 +119,8 @@ onBeforeUnmount(() => {
 <template>
   <div data-testid="ontology-studio" data-tour-step="ontology-studio" data-tour-page>
     <Space direction="vertical" style="width: 100%">
-      <Typography.Title :level="3">{{ t('ontology.edit.studioTitle') }}</Typography.Title>
-      <Typography.Text>{{ t('ontology.edit.studioLead') }}</Typography.Text>
+      <Typography.Title v-if="!embedded" :level="3">{{ t('ontology.edit.studioTitle') }}</Typography.Title>
+      <Typography.Text v-if="!embedded">{{ t('ontology.edit.studioLead') }}</Typography.Text>
       <Typography.Text v-if="errorMessage" type="danger">{{ errorMessage }}</Typography.Text>
       <Select
         v-model:value="selectedId"

@@ -139,7 +139,7 @@ const MarketplaceAppDetailView = () => import('@/views/marketplace/MarketplaceAp
 const GlossaryTermRelationSettingsView = () =>
   import('@/views/admin/GlossaryTermRelationSettingsView.vue');
 const OntologyExplorerView = () => import('@/views/governance/OntologyExplorerView.vue');
-const OntologyStudioView = () => import('@/views/governance/OntologyStudioView.vue');
+const OntologyStudioRedirectView = () => import('@/views/governance/OntologyStudioRedirectView.vue');
 const GovernanceVersionView = () => import('@/views/governance/GovernanceVersionView.vue');
 const GlossaryVersion = () => import('@/views/glossary/GlossaryVersion.vue');
 const OfficialFqnEntityView = () => import('@/views/governance/OfficialFqnEntityView.vue');
@@ -886,10 +886,10 @@ export const router = createRouter({
         // Official ONTOLOGY_EXPLORER is /governance/ontology
         // (constants.ts). Official OntologyExplorerPage is a single
         // Studio shell (view/edit/query/ai/review are internal modes).
-        // The leftover /govern/ontology path redirects here. The
-        // product still serves edit on leftover /govern/ontology/studio
-        // (official has no such residual route; do not invent a merge
-        // in this cut).
+        // The leftover /govern/ontology path redirects here.
+        // Leftover /govern/ontology/studio is not an official route;
+        // it replace-navigates onto the official shell and requests
+        // edit via history state (no invented ?mode= query).
         {
           path: 'governance/ontology',
           name: 'ontology-explorer',
@@ -898,8 +898,7 @@ export const router = createRouter({
         {
           path: 'govern/ontology/studio',
           name: 'ontology-studio',
-          component: OntologyStudioView,
-          meta: { titleKey: 'ontology.edit.studioTitle' },
+          component: OntologyStudioRedirectView,
         },
         {
           path: 'govern/ontology',

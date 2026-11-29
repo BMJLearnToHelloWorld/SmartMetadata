@@ -8,7 +8,18 @@ import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import { Button, Card, Empty, Form, Input, Radio, Select, Space, Typography, message } from 'ant-design-vue';
 import FormModal from '@/components/shared/FormModal.vue';
-import PageHeader from '@/components/shared/PageHeader.vue';
+import OntologyStudioHeader from '@/features/ontology/OntologyStudioHeader.vue';
+import OntologyStudioView from '@/views/governance/OntologyStudioView.vue';
+import ReviewTasksPanel from '@/features/ontology/ReviewTasksPanel.vue';
+import AiSuggestionsPanel from '@/features/ontology/AiSuggestionsPanel.vue';
+import { useOntologyAiCapability } from '@/composables/useOntologyAiCapability';
+import {
+  computeModeTabs,
+  linkedDraftId,
+  readPendingStudioMode,
+  studioModeFor,
+  type StudioMode,
+} from '@/features/ontology/studioModes';
 import SmTable from '@/components/shared/SmTable.vue';
 import {
   createOntology,
@@ -219,6 +230,48 @@ const samplingPack = ref<string | null>(null);
  * studio's three-item entity formula must not be copied here.
  */
 const canOpenStudio = ref(false);
+const studioGateLoaded = ref(false);
+const { isEnabled: isOntologyAiEnabled, isRdfEnabled, isLoading: isCapabilityLoading } =
+  useOntologyAiCapability();
+const mode = ref<StudioMode>(
+  readPendingStudioMode(window.history.state) ?? studioModeFor(linkedDraftId(route.query)),
+);
+const modeTabs = computed(() => computeModeTabs(canOpenStudio.value, isOntologyAiEnabled.value));
+
+watch(
+  () =>
+    [
+      mode.value,
+      canOpenStudio.value,
+      isOntologyAiEnabled.value,
+      isCapabilityLoading.value,
+      studioGateLoaded.value,
+    ] as const,
+  () => {
+    if (!studioGateLoaded.value) {
+      return;
+    }
+    if (mode.value === 'edit' && !canOpenStudio.value) {
+      mode.value = 'view';
+    }
+    if (mode.value === 'ai' && !isCapabilityLoading.value && !isOntologyAiEnabled.value) {
+      mode.value = 'view';
+    }
+  },
+);
+
+watch(
+  () => linkedDraftId(route.query),
+  (draftId) => {
+    if (draftId) {
+      mode.value = 'review';
+    }
+  },
+);
+
+function onModeChange(next: StudioMode): void {
+  mode.value = next;
+}
 
 async function loadStudioGate(): Promise<void> {
   try {
@@ -233,6 +286,8 @@ async function loadStudioGate(): Promise<void> {
       glossaryTermOps?.EditEntityRelationship === true;
   } catch {
     canOpenStudio.value = false;
+  } finally {
+    studioGateLoaded.value = true;
   }
 }
 
@@ -787,7 +842,12 @@ function onGraphNodeDblClick(nodeId: string): void {
 
 function onInspectorEdit(concept: OntologyConcept): void {
   const ontologyId = concept.ontology?.id ?? inspectorModel.value?.ontology.id;
-  void router.push({ name: 'ontology-studio', query: ontologyId ? { ontology: ontologyId } : {} });
+  if (ontologyId) {
+    void router.replace({
+      query: { ...route.query, ontology: String(ontologyId) },
+    });
+  }
+  mode.value = 'edit';
 }
 
 function onInspectorOpenData(): void {
@@ -1047,7 +1107,8 @@ onMounted(() => {
 
 <template>
   <div data-testid="ontology-explorer" data-tour-step="ontology-studio" data-tour-page>
-    <PageHeader :header="t('ontology.title')" :sub-header="t('ontology.lead')" />
+    <OntologyStudioHeader :modes="modeTabs" :mode="mode" @mode-change="onModeChange" />
+    <div v-show="mode === 'view'" data-testid="ontology-studio-view-surface">
     <Typography.Text v-if="errorMessage" type="danger" data-testid="ontology-error">
       {{ errorMessage }}
     </Typography.Text>
@@ -1089,9 +1150,6 @@ onMounted(() => {
       />
       <Button v-if="canCreateOntology" type="primary" data-testid="ontology-create" @click="showCreateModal = true">
         {{ t('ontology.create') }}
-      </Button>
-      <Button v-if="canOpenStudio" data-testid="ontology-open-studio" @click="router.push({ name: 'ontology-studio' })">
-        {{ t('ontology.edit.openStudio') }}
       </Button>
     </Space>
     <Typography.Text v-if="statsLabel" type="secondary" data-testid="ontology-stats" style="display: block; margin-bottom: 12px">
@@ -1622,5 +1680,29 @@ onMounted(() => {
         </Form.Item>
       </Form>
     </FormModal>
+    </div>
+    <OntologyStudioView v-if="mode === 'edit'" embedded />
+    <div v-else-if="mode === 'query'" data-testid="ontology-studio-query-surface">
+      <div
+        v-if="!isCapabilityLoading && !isRdfEnabled"
+        class="ontology-rdf-disabled-notice"
+        data-testid="ontology-rdf-disabled-notice"
+      >
+        <Typography.Title :level="4">{{ t('message.knowledge-graph-disabled-heading') }}</Typography.Title>
+        <Typography.Paragraph type="secondary">
+          {{ t('message.knowledge-graph-disabled-description') }}
+        </Typography.Paragraph>
+      </div>
+      <div
+        v-else-if="isRdfEnabled"
+        data-testid="ontology-studio-query-residual"
+      />
+    </div>
+    <div v-else-if="mode === 'review'" data-testid="ontology-studio-review-surface">
+      <ReviewTasksPanel />
+    </div>
+    <div v-else-if="mode === 'ai'" data-testid="ontology-studio-ai-surface">
+      <AiSuggestionsPanel :can-edit="canOpenStudio" />
+    </div>
   </div>
 </template>
