@@ -17,9 +17,16 @@ const enUS = {
     retry: 'Retry',
   },
   label: {
+    'asset-type': 'Asset Type',
+    complete: 'Complete',
+    incomplete: 'Incomplete',
+    inconsistent: 'Inconsistent',
+    'metadata-status': 'Has / Missing Metadata',
+    missing: 'Missing',
     'new-ontology': 'New ontology',
 
     'all': 'All',
+    'service-type': 'Service Type',
     'violation-plural': 'Violations',
     'version': 'Version',
     'validation': 'Validation',
@@ -1188,6 +1195,10 @@ const enUS = {
   },
   message: {
     'file-size-exceeded': 'File size exceeds maximum allowed size of {size}',
+    'metadata-status-complete-description': 'Metadata is fully filled and consistent across all columns',
+    'metadata-status-incomplete-description': 'Some metadata fields are missing',
+    'metadata-status-inconsistent-description': 'Metadata differs across columns with the same name',
+    'metadata-status-missing-description': 'No metadata added (description, tags, glossary terms, or display name)',
     'native-ontology-import-lease-unavailable': 'The import draft is locked by another session. Retry when its edit lease is available.',
     'ontology-class-lease-holder': 'This draft is locked by {holder}. Retry when their edit lease is available.',
     'discard-your-changes': 'Discard your changes?',

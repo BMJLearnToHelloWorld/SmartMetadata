@@ -17,8 +17,15 @@ const zhCN = {
     retry: '重试',
   },
   label: {
+    'asset-type': '资产类型',
+    complete: '完成',
+    incomplete: '不完整',
+    inconsistent: '不一致',
+    'metadata-status': '有 / 无 元数据',
+    missing: '丢失的',
     'new-ontology': '新本体',
 
+    'service-type': '服务类型',
     'violation-plural': '违规项',
     'version': '版本',
     'validation': '验证',
@@ -1187,6 +1194,10 @@ const zhCN = {
   },
   message: {
     'file-size-exceeded': '文件大小超过允许的最大值 {size}',
+    'metadata-status-complete-description': '元数据在所有列中已完整填写且一致',
+    'metadata-status-incomplete-description': '部分元数据字段缺失',
+    'metadata-status-inconsistent-description': '同名列之间的元数据不同',
+    'metadata-status-missing-description': '未添加元数据（描述、标签、术语表术语或显示名称）',
     'native-ontology-import-lease-unavailable': 'The import draft is locked by another session. Retry when its edit lease is available.',
     'ontology-class-lease-holder': '此草稿已被 {holder} 锁定。请在其编辑锁释放后重试。',
     'discard-your-changes': '放弃您的更改？',
