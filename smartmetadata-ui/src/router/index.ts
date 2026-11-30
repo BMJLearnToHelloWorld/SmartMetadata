@@ -1368,8 +1368,6 @@ export const router = createRouter({
         },
         {
           path: 'request-tags/:entityType/:fqn',
-          name: 'request-tags',        {
-          path: 'request-tags/:entityType/:fqn',
           name: 'request-tags',
           component: TagUpdateTaskPage,
           props: (route) => ({

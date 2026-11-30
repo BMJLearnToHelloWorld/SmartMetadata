@@ -370,6 +370,15 @@ describe('settings route-pattern manifest (§4.5)', () => {
       fqn: 'svc.db.schema.orders',
     });
     expect(router.resolve('/update-tags/table/svc.db.schema.orders').name).toBe('update-tags');
+    // Official siblings: request-description / update-description sit
+    // beside request-tags / update-tags (one intact record each).
+    expect(router.resolve('/request-description/table/svc.db.schema.orders').name).toBe(
+      'request-description',
+    );
+    expect(router.resolve('/update-description/table/svc.db.schema.orders').name).toBe(
+      'update-description',
+    );
+    expect(router.getRoutes().filter((route) => route.name === 'request-tags')).toHaveLength(1);
     expect(router.resolve('/governance/ontology').name).toBe('ontology-explorer');
     // Leftover /govern/ontology/studio stays a named resolver onto the
     // official shell; Vue Router resolve() does not run the replace.
