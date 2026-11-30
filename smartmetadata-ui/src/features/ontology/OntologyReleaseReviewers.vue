@@ -12,7 +12,9 @@
  */
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { Alert, Button, Radio, Tag, Typography } from 'ant-design-vue';
+import { TeamOutlined } from '@ant-design/icons-vue';
+import { Alert, Avatar, Button, Radio, Tag, Typography } from 'ant-design-vue';
+import { AVATAR_SIZE_PX } from '@/components/shared/profilePictureUtils';
 import type { EntityRef } from '@/types/api';
 import { OntologyApprovalRule } from '@/types/ontologyPublication';
 import type { ReviewSettings, SettingsOutcome } from './useOntologyPublication.types';
@@ -208,8 +210,31 @@ const showOptions = computed(
           :disabled="searchUnavailable"
           @click="pick(item.id)"
         >
-          <span>{{ item.label }}</span>
-          <Typography.Text v-if="item.supportingText" type="secondary">{{ item.supportingText }}</Typography.Text>
+          <Avatar
+            v-if="item.value.type === 'team'"
+            class="option-avatar option-avatar--team"
+            :size="AVATAR_SIZE_PX.xs"
+            :data-testid="`ontology-reviewer-option-avatar-${item.id}`"
+          >
+            <template #icon><TeamOutlined /></template>
+          </Avatar>
+          <Avatar
+            v-else
+            class="option-avatar"
+            :size="AVATAR_SIZE_PX.xs"
+            :src="item.avatarSrc"
+            :style="{
+              color: item.avatarColor,
+              backgroundColor: item.avatarBackgroundColor,
+            }"
+            :data-testid="`ontology-reviewer-option-avatar-${item.id}`"
+          >
+            {{ item.initials }}
+          </Avatar>
+          <span class="option-copy">
+            <span>{{ item.label }}</span>
+            <Typography.Text v-if="item.supportingText" type="secondary">{{ item.supportingText }}</Typography.Text>
+          </span>
         </button>
       </li>
     </ul>
@@ -279,14 +304,24 @@ const showOptions = computed(
 }
 .options button {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
   background: transparent;
   border: 0;
   padding: 0;
   cursor: pointer;
   color: inherit;
   text-align: left;
+}
+.option-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.option-avatar--team {
+  background-color: transparent;
+  color: var(--sm-text-secondary);
 }
 .empty { margin: 0; }
 .add-label {

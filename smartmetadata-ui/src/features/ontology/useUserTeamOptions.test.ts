@@ -224,4 +224,54 @@ describe('useUserTeamOptions', () => {
   expect(optionLabels(hook.current.options)).toEqual(['Recovered reviewer']);
   hook.unmount();
   });
+
+  it('maps official user profile.images.image and team options without a profile avatar', async () => {
+    mockSearchAssets.mockImplementation((_query, _from, _size, options) => {
+      if (options?.index === USER_TEAM_SEARCH_INDEX.team) {
+        return Promise.resolve({
+          total: 1,
+          hits: [
+            {
+              id: 'platform',
+              name: 'platform',
+              displayName: 'Platform',
+              fullyQualifiedName: 'platform',
+              entityType: 'team',
+            },
+          ],
+          facets: [],
+        });
+      }
+      return Promise.resolve({
+        total: 1,
+        hits: [
+          {
+            id: 'alice',
+            name: 'alice',
+            displayName: 'Alice',
+            fullyQualifiedName: 'alice',
+            entityType: 'user',
+            profile: { images: { image: 'https://cdn.example/alice.png' } },
+          },
+        ],
+        facets: [],
+      });
+    });
+
+    const hook = renderHook();
+    hook.current.onFocus();
+    await vi.waitFor(() => expect(hook.current.options).toHaveLength(2));
+
+    const alice = hook.current.options.find((option) => option.id === 'alice');
+    const team = hook.current.options.find((option) => option.id === 'platform');
+    expect(alice?.avatarSrc).toBe('https://cdn.example/alice.png');
+    expect(alice?.initials).toBe('A');
+    expect(alice?.avatarColor).toBeTruthy();
+    expect(alice?.avatarBackgroundColor).toBeTruthy();
+    expect(team?.avatarSrc).toBeUndefined();
+    expect(team?.initials).toBeUndefined();
+    expect(team?.value.type).toBe('team');
+    hook.unmount();
+  });
+
 });

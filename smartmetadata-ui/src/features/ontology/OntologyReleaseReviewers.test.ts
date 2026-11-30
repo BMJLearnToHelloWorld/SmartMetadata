@@ -146,4 +146,35 @@ describe('OntologyReleaseReviewers', () => {
     expect(picker.refetch).toHaveBeenCalled();
     wrapper.unmount();
   });
+
+  it('renders official user Avatar src and a Teams icon on team options', async () => {
+    picker.options = [
+      {
+        id: 'alice',
+        label: 'Alice',
+        supportingText: 'alice',
+        value: { id: 'alice', name: 'alice', displayName: 'Alice', type: 'user' },
+        avatarSrc: 'https://cdn.example/alice.png',
+        initials: 'A',
+        avatarColor: 'hsl(10, 70%, 40%)',
+        avatarBackgroundColor: 'hsl(10, 100%, 92%)',
+      },
+      {
+        id: 'platform',
+        label: 'Platform',
+        value: { id: 'platform', name: 'platform', type: 'team' },
+      },
+    ];
+    const wrapper = mountReviewers();
+    await wrapper.get('[data-testid="ontology-reviewer-search"]').trigger('focus');
+    const userAvatar = wrapper.get('[data-testid="ontology-reviewer-option-avatar-alice"]');
+    expect(userAvatar.attributes('src') || userAvatar.find('img').attributes('src')).toBe(
+      'https://cdn.example/alice.png',
+    );
+    expect(wrapper.get('[data-testid="ontology-reviewer-option-avatar-platform"]').find('svg').exists()).toBe(
+      true,
+    );
+    wrapper.unmount();
+  });
+
 });

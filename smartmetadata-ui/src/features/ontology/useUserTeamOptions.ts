@@ -25,6 +25,7 @@ import { onScopeDispose, reactive, ref, watch } from 'vue';
 import { searchAssets } from '@/api/search';
 import { getTermQuery } from '@/api/serviceSearch';
 import type { EntityRef, SearchHit, SearchPage } from '@/types/api';
+import { getRandomColor } from '@/components/shared/profilePictureUtils';
 import { PAGE_SIZE_MEDIUM } from '@/utils/pagination';
 import { getEntityName } from './ontologyPublication';
 
@@ -40,6 +41,12 @@ export interface EntityReferenceOption {
   label: string;
   supportingText?: string;
   value: EntityRef;
+  /** Official picker Avatar `src` from search-hit `_source.profile.images.image`. */
+  avatarSrc?: string;
+  /** Official getRandomColor initials / colors for a user option. */
+  initials?: string;
+  avatarColor?: string;
+  avatarBackgroundColor?: string;
 }
 
 export interface SearchEntityReferencePicker {
@@ -71,12 +78,25 @@ const toOption = (hit: SearchHit, type: 'user' | 'team'): EntityReferenceOption 
     fullyQualifiedName: hit.fullyQualifiedName || undefined,
     type,
   };
-  return {
+  const option: EntityReferenceOption = {
     id,
     label: getEntityName(value),
     supportingText: value.fullyQualifiedName || type,
     value,
   };
+  // Official useEntityReferenceOptions: users get Avatar src from
+  // `_source.profile.images.image` plus getRandomColor initials;
+  // teams get the Teams placeholder icon (no profile image).
+  if (type === 'user') {
+    const { color, backgroundColor, character } = getRandomColor(
+      hit.displayName ?? hit.name ?? '',
+    );
+    option.avatarSrc = hit.profile?.images?.image;
+    option.initials = character;
+    option.avatarColor = color;
+    option.avatarBackgroundColor = backgroundColor;
+  }
+  return option;
 };
 
 const mapHits = (page: SearchPage, type: 'user' | 'team'): EntityReferenceOption[] =>
