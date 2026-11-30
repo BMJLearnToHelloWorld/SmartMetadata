@@ -40,6 +40,11 @@ export interface ListTasksQuery {
   category?: string;
   type?: string;
   aboutEntity?: string;
+  /** Official TaskResource: assignee / createdBy / mentionedUser FQNs. */
+  assignee?: string;
+  createdBy?: string;
+  mentionedUser?: string;
+  domain?: string;
   /** Field list override; defaults to TASK_LIST_FIELDS. Review lists need payload. */
   fields?: string;
 }
@@ -227,6 +232,10 @@ export function listTasks(query: ListTasksQuery = {}): Promise<Paged<Collaborati
       category: query.category,
       type: query.type,
       aboutEntity: query.aboutEntity,
+      assignee: query.assignee,
+      createdBy: query.createdBy,
+      mentionedUser: query.mentionedUser,
+      domain: query.domain,
     },
   }).then((payload) => parsePaged(payload, mapTask));
 }
@@ -260,6 +269,45 @@ export function listMyAssignedTasks(
     query: {
       fields: query.fields ?? 'assignees,createdBy,about,payload',
       limit: query.limit ?? 100,
+      after: query.after,
+      before: query.before,
+      type: query.type,
+      status: query.status,
+      statusGroup: query.statusGroup,
+    },
+  }).then((payload) => parsePaged(payload, mapTask));
+}
+
+/**
+ * Official listMyCreatedTasks (rest/tasksAPI.ts): GET /v1/tasks/created.
+ */
+export function listMyCreatedTasks(
+  query: ListMyAssignedTasksQuery = {},
+): Promise<Paged<CollaborationTask>> {
+  return apiRequest<unknown>('/v1/tasks/created', {
+    query: {
+      fields: query.fields ?? TASK_LIST_FIELDS,
+      limit: query.limit ?? 50,
+      after: query.after,
+      before: query.before,
+      type: query.type,
+      status: query.status,
+      statusGroup: query.statusGroup,
+    },
+  }).then((payload) => parsePaged(payload, mapTask));
+}
+
+/**
+ * Official listMyVisibleTasks (rest/tasksAPI.ts): GET /v1/tasks/visible.
+ * Official getTaskData uses this on the viewer's own profile (OWNER_OR_FOLLOWS / ALL).
+ */
+export function listMyVisibleTasks(
+  query: ListMyAssignedTasksQuery = {},
+): Promise<Paged<CollaborationTask>> {
+  return apiRequest<unknown>('/v1/tasks/visible', {
+    query: {
+      fields: query.fields ?? TASK_LIST_FIELDS,
+      limit: query.limit ?? 50,
       after: query.after,
       before: query.before,
       type: query.type,

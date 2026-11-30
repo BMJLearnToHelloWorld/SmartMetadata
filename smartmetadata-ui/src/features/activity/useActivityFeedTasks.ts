@@ -12,12 +12,22 @@ import { useI18n } from 'vue-i18n';
 import { message } from 'ant-design-vue';
 import {
   getTaskCounts,
+  listMyAssignedTasks,
+  listMyCreatedTasks,
+  listMyVisibleTasks,
   listTasks,
   type TaskCount,
 } from '@/api/tasks';
 import type { CollaborationTask } from '@/types/collaboration';
 import {
-  ACTIVITY_FEED_TASK_LIST_FIELDS,
+  ENTITY_TYPE_USER,
+  FeedFilter,
+  getTaskCountParams,
+  getTaskListRequest,
+  isOwnProfile,
+  type ActivityFeedCurrentUser,
+} from './activityFeedScope';
+import {
   TaskStatusGroup,
   closedTaskCount,
   getEntityTaskCountParams,
@@ -25,10 +35,11 @@ import {
 } from './activityFeedTabs';
 
 /**
- * Official ActivityFeedProvider.getTaskData for an entity page:
- * `listTasks({ aboutEntity: fqn, fields, statusGroup, after })`
+ * Official ActivityFeedProvider.getTaskData / fetchTaskList.
+ * Entity pages keep `listTasks({ aboutEntity: fqn, fields, statusGroup })`
  * plus official `getTaskCounts({ aboutEntity, view: 'entity' })`.
- * User-profile scopes (assigned/mentions/visible) are not invented here.
+ * User pages use official listMy* on the viewer's own profile and official
+ * listTasks assignee / createdBy / mentionedUser on another user's profile.
  */
 export function useActivityFeedTasks(options: {
   fqn: Ref<string>;
@@ -36,6 +47,9 @@ export function useActivityFeedTasks(options: {
   active: Ref<boolean>;
   enabled: Ref<boolean>;
   taskFilter: Ref<TaskStatusGroup>;
+  entityType?: Ref<string>;
+  currentUser?: Ref<ActivityFeedCurrentUser | undefined>;
+  feedFilter?: Ref<FeedFilter | undefined>;
 }) {
   const { t } = useI18n();
   const tasks = ref<CollaborationTask[]>([]);
@@ -48,9 +62,22 @@ export function useActivityFeedTasks(options: {
     selectedTask.value = task;
   }
 
+  function scopeEntityType(): string | undefined {
+    return options.entityType?.value;
+  }
+
   async function fetchCounts(fqn: string, active: { current: boolean }): Promise<void> {
+    const entityType = scopeEntityType();
+    const isUserEntity = entityType === ENTITY_TYPE_USER;
+    const query = isUserEntity
+      ? getTaskCountParams({
+          isUserEntity: true,
+          isCurrentUserProfile: isOwnProfile(entityType, fqn, options.currentUser?.value),
+          fqn,
+        })
+      : getEntityTaskCountParams(fqn);
     try {
-      const next = await getTaskCounts(getEntityTaskCountParams(fqn));
+      const next = await getTaskCounts(query);
       if (active.current) {
         counts.value = next;
       }
@@ -69,13 +96,25 @@ export function useActivityFeedTasks(options: {
   ): Promise<void> {
     loading.value = true;
     loadFailed.value = false;
+    const request = getTaskListRequest(
+      {
+        feedFilterType: options.feedFilter?.value ?? FeedFilter.ALL,
+        entityType: scopeEntityType(),
+        fqn,
+        currentUser: options.currentUser?.value,
+        taskStatusGroup: taskFilter,
+      },
+      { limit: 50 },
+    );
     try {
-      const page = await listTasks({
-        aboutEntity: fqn,
-        fields: ACTIVITY_FEED_TASK_LIST_FIELDS,
-        statusGroup: taskFilter,
-        limit: 50,
-      });
+      const page =
+        request.kind === 'assigned'
+          ? await listMyAssignedTasks(request.query)
+          : request.kind === 'created'
+            ? await listMyCreatedTasks(request.query)
+            : request.kind === 'visible'
+              ? await listMyVisibleTasks(request.query)
+              : await listTasks(request.query);
       if (!active.current) {
         return;
       }
@@ -111,7 +150,16 @@ export function useActivityFeedTasks(options: {
   }
 
   watch(
-    [() => options.fqn.value, () => options.active.value, () => options.enabled.value, () => options.taskFilter.value],
+    [
+      () => options.fqn.value,
+      () => options.active.value,
+      () => options.enabled.value,
+      () => options.taskFilter.value,
+      () => options.entityType?.value,
+      () => options.currentUser?.value?.name,
+      () => options.currentUser?.value?.fullyQualifiedName,
+      () => options.feedFilter?.value,
+    ],
     ([fqn, surfaceActive, enabled], _prev, onCleanup) => {
       const request = { current: true };
       onCleanup(() => {
@@ -130,9 +178,9 @@ export function useActivityFeedTasks(options: {
         }
         return;
       }
-      void fetchCounts(fqn, request);
+      void fetchCounts(String(fqn), request);
       if (enabled) {
-        void fetchTasks(fqn, options.taskFilter.value, request);
+        void fetchTasks(String(fqn), options.taskFilter.value, request);
       } else {
         loading.value = false;
         loadFailed.value = false;
@@ -153,3 +201,4 @@ export function useActivityFeedTasks(options: {
     refresh,
   };
 }
+

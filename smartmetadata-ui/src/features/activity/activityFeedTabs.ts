@@ -22,8 +22,8 @@ export enum ActivityFeedTabs {
 
 /**
  * Official ActivityFeedLayoutType. Entity pages use THREE_PANEL
- * (All + Tasks in the left rail). User pages use TWO_PANEL and stay
- * held (`activity-tab-held` / `task-tab-held`).
+ * (All + Tasks in the left rail). User pages use TWO_PANEL (no left
+ * rail; Mentions / My Tasks toggle lives on the Tasks tab).
  */
 export enum ActivityFeedLayoutType {
   TWO_PANEL = 'TWO_PANEL',
@@ -78,6 +78,7 @@ export function openTaskCount(counts: TaskCount | undefined): number {
  */
 export function resolveActivityFeedSubTab(
   subTab?: string | string[] | null,
+  fallback: ActivityFeedTabs = ActivityFeedTabs.ALL,
 ): ActivityFeedTabs {
   const value = Array.isArray(subTab) ? subTab[0] : subTab;
   if (value === ActivityFeedTabs.TASKS) {
@@ -86,5 +87,8 @@ export function resolveActivityFeedSubTab(
   if (value === ActivityFeedTabs.MENTIONS) {
     return ActivityFeedTabs.MENTIONS;
   }
-  return ActivityFeedTabs.ALL;
+  if (value === ActivityFeedTabs.ALL) {
+    return ActivityFeedTabs.ALL;
+  }
+  return fallback;
 }

@@ -20,11 +20,27 @@ import ActivityFeedTab from './ActivityFeedTab.vue';
 const listTasks = vi.fn();
 const getTaskCounts = vi.fn();
 const resolveTask = vi.fn();
+const listMyAssignedTasks = vi.fn();
+const listMyCreatedTasks = vi.fn();
+const listMyVisibleTasks = vi.fn();
+const listConversations = vi.fn();
+const getUserActivity = vi.fn();
 
 vi.mock('@/api/tasks', () => ({
   listTasks: (...args: unknown[]) => listTasks(...args),
   getTaskCounts: (...args: unknown[]) => getTaskCounts(...args),
   resolveTask: (...args: unknown[]) => resolveTask(...args),
+  listMyAssignedTasks: (...args: unknown[]) => listMyAssignedTasks(...args),
+  listMyCreatedTasks: (...args: unknown[]) => listMyCreatedTasks(...args),
+  listMyVisibleTasks: (...args: unknown[]) => listMyVisibleTasks(...args),
+}));
+
+vi.mock('@/api/conversations', () => ({
+  listConversations: (...args: unknown[]) => listConversations(...args),
+}));
+
+vi.mock('@/api/activity', () => ({
+  getUserActivity: (...args: unknown[]) => getUserActivity(...args),
 }));
 
 vi.mock('@/views/collaboration/TaskDetailView.vue', () => ({
@@ -69,6 +85,7 @@ async function mountTab(path = '/table/svc.db.orders/activity_feed/all', extraPr
         component: { template: '<div />' },
       },
       { path: '/tasks/:id', name: 'task', component: { template: '<div />' } },
+      { path: '/users/:fqn/:tab?/:subTab?', name: 'user-detail', component: { template: '<div />' } },
     ],
   });
   await router.push(path);
@@ -94,7 +111,17 @@ describe('ActivityFeedTab official tasks subtab', () => {
     listTasks.mockReset();
     getTaskCounts.mockReset();
     resolveTask.mockReset();
+    listMyAssignedTasks.mockReset();
+    listMyCreatedTasks.mockReset();
+    listMyVisibleTasks.mockReset();
+    listConversations.mockReset();
+    getUserActivity.mockReset();
     listTasks.mockResolvedValue({ data: [openTask], paging: { total: 1 } });
+    listMyAssignedTasks.mockResolvedValue({ data: [openTask], paging: { total: 1 } });
+    listMyCreatedTasks.mockResolvedValue({ data: [], paging: { total: 0 } });
+    listMyVisibleTasks.mockResolvedValue({ data: [openTask], paging: { total: 1 } });
+    listConversations.mockResolvedValue({ data: [], paging: { total: 0 } });
+    getUserActivity.mockResolvedValue({ data: [], paging: { total: 0 } });
     getTaskCounts.mockResolvedValue({ open: 2, completed: 4, total: 6 });
   });
 
@@ -231,5 +258,69 @@ describe('ActivityFeedTab official tasks subtab', () => {
     expect(getTaskCounts.mock.calls.length).toBeGreaterThan(1);
     wrapper.unmount();
   });
+
+
+  it('on a user page uses official TWO_PANEL listConversations + getUserActivity, with no left rail', async () => {
+    sessionUser = { id: 'u1', name: 'alice' };
+    const { wrapper } = await mountTab('/users/alice/activity_feed', {
+      entityType: 'user',
+      fqn: 'alice',
+      userId: 'u1',
+      layoutType: 'TWO_PANEL',
+      activity: [],
+    });
+    expect(wrapper.find('[data-testid="global-setting-left-panel"]').exists()).toBe(false);
+    expect(listConversations).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: 'u1',
+        filterType: 'OWNER_OR_FOLLOWS',
+        includeFields: true,
+      }),
+    );
+    const convArg = listConversations.mock.calls[0][0] as { entityLink?: string };
+    expect(convArg.entityLink).toBeUndefined();
+    expect(getUserActivity).toHaveBeenCalledWith('u1', { days: 30, limit: 50 });
+    wrapper.unmount();
+  });
+
+  it('on the viewer own profile Tasks tab lists official /tasks/visible and can switch to mentions', async () => {
+    sessionUser = { id: 'u1', name: 'alice' };
+    const { wrapper, router } = await mountTab('/users/alice/task', {
+      entityType: 'user',
+      fqn: 'alice',
+      userId: 'u1',
+      layoutType: 'TWO_PANEL',
+      subTab: 'tasks',
+    });
+    await flushPromises();
+    expect(wrapper.get('[data-testid="my-tasks-toggle"]').exists()).toBe(true);
+    expect(listMyVisibleTasks).toHaveBeenCalled();
+    expect(listTasks).not.toHaveBeenCalled();
+    expect(getTaskCounts).toHaveBeenCalledWith({ view: 'visible' });
+    await wrapper.get('[data-testid="mentions-toggle"]').trigger('click');
+    await flushPromises();
+    expect(router.currentRoute.value.params.subTab).toBe('mentions');
+    expect(wrapper.get('[data-testid="activity-feed-mentions-empty"]').text()).toContain('no mentions');
+    wrapper.unmount();
+  });
+
+  it('on another user Tasks tab lists official listTasks with assignee and not listMy*', async () => {
+    sessionUser = { id: 'u2', name: 'carol' };
+    const { wrapper } = await mountTab('/users/bob/task', {
+      entityType: 'user',
+      fqn: 'bob',
+      userId: 'u-bob',
+      layoutType: 'TWO_PANEL',
+      subTab: 'tasks',
+    });
+    await flushPromises();
+    expect(listMyVisibleTasks).not.toHaveBeenCalled();
+    expect(listTasks).toHaveBeenCalledWith(
+      expect.objectContaining({ assignee: 'bob', statusGroup: 'open' }),
+    );
+    expect(getTaskCounts).toHaveBeenCalledWith({ assignee: 'bob' });
+    wrapper.unmount();
+  });
+
 
 });
