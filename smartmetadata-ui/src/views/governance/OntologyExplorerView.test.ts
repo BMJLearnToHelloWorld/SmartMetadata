@@ -86,7 +86,7 @@ type PermissionEntries = Array<{ operation: string; access: string }>;
 
 function stubFetch(
   onPost?: (url: string, init?: RequestInit) => Response,
-  permissions?: { glossary?: PermissionEntries; glossaryTerm?: PermissionEntries; ontology?: PermissionEntries },
+  permissions?: { glossary?: PermissionEntries; glossaryTerm?: PermissionEntries; ontology?: PermissionEntries; ontologyConcept?: PermissionEntries; ontologyProperty?: PermissionEntries; ontologyAxiom?: PermissionEntries; ontologyChangeSet?: PermissionEntries },
   rdf?: { enabled?: boolean; aiEnabled?: boolean },
 ): void {
   vi.stubGlobal(
@@ -95,6 +95,18 @@ function stubFetch(
       const url = String(input);
       if (init?.method === 'POST') {
         return onPost ? onPost(url, init) : jsonResponse({});
+      }
+      if (url.includes('/v1/permissions/ontologyConcept')) {
+        return jsonResponse({ resource: 'ontologyConcept', permissions: permissions?.ontologyConcept ?? [] });
+      }
+      if (url.includes('/v1/permissions/ontologyProperty')) {
+        return jsonResponse({ resource: 'ontologyProperty', permissions: permissions?.ontologyProperty ?? [] });
+      }
+      if (url.includes('/v1/permissions/ontologyAxiom')) {
+        return jsonResponse({ resource: 'ontologyAxiom', permissions: permissions?.ontologyAxiom ?? [] });
+      }
+      if (url.includes('/v1/permissions/ontologyChangeSet')) {
+        return jsonResponse({ resource: 'ontologyChangeSet', permissions: permissions?.ontologyChangeSet ?? [] });
       }
       if (url.includes('/v1/permissions/ontology')) {
         return jsonResponse({ resource: 'ontology', permissions: permissions?.ontology ?? [] });
@@ -155,6 +167,9 @@ function stubFetch(
       }
       if (url.includes('/v1/ontologies/reviews')) {
         return jsonResponse({ data: [], paging: { total: 0 } });
+      }
+      if (url.includes('/v1/ontologies/') && url.includes('/state')) {
+        return jsonResponse({ ontologyId: 'o1', workingRevision: 1 });
       }
       if (url.includes('/v1/ontologies/')) {
         return jsonResponse({
@@ -397,6 +412,7 @@ describe('OntologyExplorerView', () => {
     await wrapper.find('[data-testid="ontology-graph-search"]').setValue('zzz');
     await flushPromises();
     expect(wrapper.find('[data-testid="ontology-graph-search-empty"]').text()).toContain('No matching results');
+    expect(wrapper.find('[data-testid="ontology-graph-search-empty"]').text()).toContain('Check the spelling');
     expect(wrapper.find('[data-testid="ontology-graph-canvas"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="ontology-search-empty"]').exists()).toBe(false);
   });
@@ -769,4 +785,58 @@ describe('OntologyExplorerView', () => {
     wrapper.unmount();
   });
 
+
+  it('keeps ScopeMenu create usable from query, review, and edit definitions', { timeout: 15000 }, async () => {
+    const wrapper = await mountAt('/governance/ontology?ontology=o1', () =>
+      stubFetch(undefined, {
+        ontology: [{ operation: 'Create', access: 'allow' }],
+        glossary: [{ operation: 'EditAll', access: 'allow' }],
+      }),
+    );
+    const queryTab = wrapper.find('[data-testid="mode-tab-query"]');
+    if (queryTab.exists()) {
+      await queryTab.trigger('click');
+      await flushPromises();
+    }
+    await wrapper.find('[data-testid="ontology-scope-menu-trigger"]').trigger('click');
+    await flushPromises();
+    await wrapper.find('[data-testid="ontology-create"]').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('[data-testid="ontology-create-dialog"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="ontology-create-name"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="ontology-studio-view-surface"]').isVisible()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('applies official NewClass create from the SubBar add-concept action', { timeout: 15000 }, async () => {
+    const wrapper = await mountAt('/governance/ontology?ontology=o1', () =>
+      stubFetch(undefined, {
+        ontology: [
+          { operation: 'Create', access: 'allow' },
+          { operation: 'EditAll', access: 'allow' },
+        ],
+        glossary: [{ operation: 'EditAll', access: 'allow' }],
+        ontologyConcept: [{ operation: 'Create', access: 'allow' }],
+        ontologyProperty: [{ operation: 'Create', access: 'allow' }],
+        ontologyAxiom: [{ operation: 'Create', access: 'allow' }],
+        ontologyChangeSet: [{ operation: 'Create', access: 'allow' }],
+      }),
+    );
+    await wrapper.find('[data-testid="mode-tab-edit"]').trigger('click');
+    await flushPromises();
+    await wrapper.get('[data-testid="ontology-add-concept"]').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('[data-testid="ontology-new-class-panel"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="new-class-create"]').exists()).toBe(true);
+    const label = wrapper.find('[data-testid="new-class-label"]');
+    const input = label.find('input');
+    await (input.exists() ? input : label).setValue('Preferred Customer');
+    await flushPromises();
+    await wrapper.find('[data-testid="new-class-create"]').trigger('click');
+    await flushPromises();
+    await flushPromises();
+    const urls = (fetch as ReturnType<typeof vi.fn>).mock.calls.map((call) => String(call[0]));
+    expect(urls.some((url) => url.includes('/state') || url.includes('ontologyChangeSets'))).toBe(true);
+    wrapper.unmount();
+  });
 });

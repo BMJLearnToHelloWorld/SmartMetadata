@@ -18,6 +18,8 @@ import OntologyTasksDrawer from '@/features/ontology/OntologyTasksDrawer.vue';
 import OntologyReviewBanner from '@/features/ontology/OntologyReviewBanner.vue';
 import OntologyEditLeaseStatus from '@/features/ontology/OntologyEditLeaseStatus.vue';
 import OntologyNewClassPanel from '@/features/ontology/OntologyNewClassPanel.vue';
+import { placeNewClass } from '@/features/ontology/OntologyNewClassPanel.utils';
+import { useOntologyDraftGuard } from '@/features/ontology/useOntologyDraftGuard';
 import OntologyNativeImportDialog from '@/features/ontology/OntologyNativeImportDialog.vue';
 import { useOntologyEditLease } from '@/features/ontology/useOntologyEditLease';
 import OntologyStudioHeader from '@/features/ontology/OntologyStudioHeader.vue';
@@ -306,7 +308,27 @@ function onMemoryDraftApplied(): void {
   void applyScope(scope.value, { updateRoute: false });
 }
 
+const nativeAuthoringLocked = ref(false);
+const conceptDraft = ref<{ id: string; defaultGlossaryId?: string } | undefined>();
+const glossaryTermPermission = ref<Record<string, boolean>>({});
+const nativeDefinitionOps = ref({
+  concept: {} as Record<string, boolean>,
+  property: {} as Record<string, boolean>,
+  axiom: {} as Record<string, boolean>,
+  changeSet: {} as Record<string, boolean>,
+});
+const graphStageRef = ref<{
+  getNodePositions?: () => Record<string, { x: number; y: number }>;
+  setNodePositions?: (positions?: Record<string, { x: number; y: number }>) => void;
+} | null>(null);
+const creationPositions = ref<Record<string, { x: number; y: number }>>({});
+const guardDraft = useOntologyDraftGuard();
+
 function onModeChange(next: StudioMode): void {
+  if (nativeAuthoringLocked.value) {
+    message.error(t('message.ontology-class-attempt-pending'));
+    return;
+  }
   mode.value = next;
 }
 
@@ -406,6 +428,7 @@ async function loadStudioGate(): Promise<void> {
       glossaryOps?.EditAll === true ||
       glossaryOps?.EditGlossaryTerms === true ||
       glossaryTermOps?.EditEntityRelationship === true;
+    glossaryTermPermission.value = glossaryTermOps ?? {};
     changeSetPermissions.value = computeChangeSetPermissions(
       permissionStore.isAdminUser,
       glossaryOps,
@@ -486,6 +509,26 @@ watch(
 const canEditNativeOntology = computed(
   () => permissionStore.isAdminUser || nativeOntologyPermission.value.EditAll === true,
 );
+const canCreateNativeDefinition = (ops: Record<string, boolean>) =>
+  mode.value === 'edit' &&
+  isNativeOntology.value &&
+  !ontology.value?.deleted &&
+  (permissionStore.isAdminUser || ops.Create === true);
+const canCreateNativeConcept = computed(() => canCreateNativeDefinition(nativeDefinitionOps.value.concept));
+const canCreateNativeProperty = computed(() => canCreateNativeDefinition(nativeDefinitionOps.value.property));
+const canCreateNativeAxiom = computed(() => canCreateNativeDefinition(nativeDefinitionOps.value.axiom));
+const canCreateNativeChangeSet = computed(() => canCreateNativeDefinition(nativeDefinitionOps.value.changeSet));
+const canCreateNewClass = computed(
+  () => canCreateNativeConcept.value && canCreateNativeChangeSet.value && canEditNativeOntology.value,
+);
+const canCreateGlossaryConcept = computed(
+  () => permissionStore.isAdminUser || glossaryTermPermission.value.Create === true,
+);
+const canAddConcept = computed(() =>
+  isNativeOntology.value
+    ? canCreateNewClass.value && editSurface.value === 'graph'
+    : canCreateGlossaryConcept.value,
+);
 
 function openPublication(tab: PublicationTab): void {
   publicationTab.value = tab;
@@ -516,6 +559,19 @@ async function loadCreateGate(): Promise<void> {
   } catch {
     ontologyOps.value = {};
   }
+  const empty = {} as Record<string, boolean>;
+  const [concept, property, axiom, changeSet] = await Promise.all([
+    permissionStore.getResourcePermission('ontologyConcept').catch(() => empty),
+    permissionStore.getResourcePermission('ontologyProperty').catch(() => empty),
+    permissionStore.getResourcePermission('ontologyAxiom').catch(() => empty),
+    permissionStore.getResourcePermission('ontologyChangeSet').catch(() => empty),
+  ]);
+  nativeDefinitionOps.value = {
+    concept: concept ?? empty,
+    property: property ?? empty,
+    axiom: axiom ?? empty,
+    changeSet: changeSet ?? empty,
+  };
 }
 
 const treeIndex = computed(() =>
@@ -631,6 +687,7 @@ const isEmptyImportOpen = ref(false);
 const {
   lock: editLeaseLock,
   state: editLeaseState,
+  isOwned: isEditLeaseOwned,
   retry: retryEditLease,
 } = useOntologyEditLease({
   isActive: () => mode.value === 'edit' && isGlossaryScope.value,
@@ -676,6 +733,20 @@ const health = computed(() => {
   };
 });
 const isolatedTermCount = computed<number | undefined>(() => composedHealth.value?.isolatedTermCount);
+const newClassModel = computed<OntologyStudioModel | null>(() => {
+  if (singleModel.value) {
+    return singleModel.value;
+  }
+  if (!ontology.value) {
+    return null;
+  }
+  return {
+    ontology: ontology.value,
+    concepts: concepts.value,
+    properties: properties.value,
+    axioms: axioms.value,
+  };
+});
 const inspectorModel = computed<OntologyStudioModel | null>(() => {
   if (scope.value.kind === 'ontology') return singleModel.value;
   if (scope.value.kind === 'allOntologies' && selectedNode.value?.ontologyId) {
@@ -684,9 +755,10 @@ const inspectorModel = computed<OntologyStudioModel | null>(() => {
   return null;
 });
 const inspectorRelations = computed(() => (inspectorModel.value ? getModelRelations(inspectorModel.value) : []));
+const isAuthoringMode = computed(() => mode.value === 'edit');
+const isEditMode = computed(() => mode.value === 'edit' && isEditLeaseOwned.value);
 const showHealth = computed(
   () => graphData.value !== null
-    && surface.value === 'graph'
     && graphMode.value === 'model'
     && !selectedNodeId.value
     && !selectedEdge.value,
@@ -696,7 +768,6 @@ const showConceptInspector = computed(
     && selectedNode.value?.type === 'ontologyConcept'
     && inspectorConcept.value !== null
     && inspectorModel.value !== null
-    && surface.value === 'graph'
     && !selectedEdge.value,
 );
 const showAuthoringInspector = computed(
@@ -704,12 +775,10 @@ const showAuthoringInspector = computed(
     && !isSingleGlossaryScope.value
     && selectedNode.value?.type === 'glossaryTerm'
     && !selectedNode.value.isDraft
-    && surface.value === 'graph'
     && !selectedEdge.value,
 );
 const showEntityPanel = computed(
   () => selectedNode.value !== null
-    && surface.value === 'graph'
     && !selectedEdge.value
     && !showConceptInspector.value
     && !showAuthoringInspector.value
@@ -930,6 +999,10 @@ function openConceptRef(ref: EntityRef): void {
 let graphLoadToken = 0;
 
 async function applyScope(next: OntologyBrowserScope, options: { updateRoute?: boolean } = {}): Promise<void> {
+  if (nativeAuthoringLocked.value) {
+    message.error(t('message.ontology-class-attempt-pending'));
+    return;
+  }
   const token = ++graphLoadToken;
   scope.value = next;
   selectedNodeId.value = null;
@@ -1333,6 +1406,60 @@ async function loadScopes(): Promise<void> {
   }
 }
 
+function handleAddConcept(): void {
+  if (isNativeOntology.value) {
+    newClassOpen.value = true;
+    return;
+  }
+  if (conceptDraft.value) {
+    return;
+  }
+  conceptDraft.value = {
+    defaultGlossaryId: selectedGlossary.value?.id,
+    id: `ontology-concept-draft-${crypto.randomUUID()}`,
+  };
+}
+
+function onBeforeCreateClass(): void {
+  creationPositions.value = graphStageRef.value?.getNodePositions?.() ?? {};
+}
+
+async function onCreatedClass(iri: string): Promise<boolean> {
+  const current = selectedNativeOntology.value ?? ontology.value;
+  if (!current?.id) {
+    return false;
+  }
+  const detail = await loadDetail(current.id);
+  if (!detail) {
+    return false;
+  }
+  const model = await loadOntologyModel(detail);
+  if (!model) {
+    return false;
+  }
+  singleModel.value = model;
+  const created = model.concepts.find((concept) => concept.iri === iri);
+  if (!created) {
+    return false;
+  }
+  const nextGraph = buildOntologyModelGraph(model);
+  const oldNodes = nextGraph.nodes.filter((node) => node.id !== created.id);
+  const positions = placeNewClass(creationPositions.value, oldNodes, created.id);
+  graphData.value = nextGraph;
+  graphStageRef.value?.setNodePositions?.(positions);
+  selectedNodeId.value = created.id;
+  newClassOpen.value = false;
+  return true;
+}
+
+async function onConceptCreated(concept: GlossaryTerm): Promise<void> {
+  conceptDraft.value = undefined;
+  await applyScope(scope.value, { updateRoute: false });
+  if (concept.id) {
+    selectedNodeId.value = concept.id;
+  }
+}
+
 async function onOntologyCreated(created: Ontology): Promise<void> {
   message.success(t('message.ontology-created-add-first-class', { name: entityLabel(created) }));
   showCreateModal.value = false;
@@ -1484,6 +1611,12 @@ onMounted(() => {
       :native="nativeLibraryProps"
       @close="closeLibrary"
     />
+    <OntologyCreateDialog
+      :open="showCreateModal"
+      :ontologies="ontologies"
+      @close="showCreateModal = false"
+      @created="onOntologyCreated"
+    />
     <OntologyStudioSubBar
       v-if="showSubBar"
       :caption="subModeCaption"
@@ -1491,6 +1624,15 @@ onMounted(() => {
       :surface="subMode.id"
       @surface-change="onSubModeChange"
     >
+      <Button
+        v-if="mode === 'edit' && canAddConcept"
+        type="primary"
+        data-testid="ontology-add-concept"
+        :disabled="!isNativeOntology && Boolean(conceptDraft)"
+        @click="guardDraft(() => handleAddConcept())"
+      >
+        {{ t('label.add-entity', { entity: t('label.concept') }) }}
+      </Button>
       <Button
         v-if="mode === 'query' && (isNativeOntology || isRdfEnabled)"
         type="primary"
@@ -1580,13 +1722,29 @@ onMounted(() => {
       :surface="surface"
       :is-fetching="graphLoading"
       :show-settings="isSingleGlossaryScope"
+      :show-rail="showRail"
+      :is-authoring-mode="isAuthoringMode"
+      :is-edit-mode="isEditMode"
+      :concept-draft-id="conceptDraft?.id"
+      :default-concept-glossary-id="conceptDraft?.defaultGlossaryId"
       @select-node="onSelectNode"
       @select-edge="onSelectEdge"
       @node-dblclick="onGraphNodeDblClick"
       @refresh="applyScope(scope, { updateRoute: false })"
       @update:graph-mode="changeGraphMode"
+      @concept-created="onConceptCreated"
+      @concept-draft-close="conceptDraft = undefined"
     >
-      <template #data>
+      <template #canvas-overlays>
+        <OntologyHealthPanel
+          v-if="showHealth"
+          placement="floating"
+          :health="health"
+          :isolated-term-count="isolatedTermCount"
+          @connect="onConnect"
+        />
+      </template>
+      <template v-if="glossaryDataGraph || dataModeLoading || dataModeError" #data>
         <Card v-if="dataModeError" data-testid="ontology-data-error" style="margin-bottom: 16px">
           <Typography.Text type="danger">{{ dataModeError }}</Typography.Text>
           <div style="margin-top: 12px">
@@ -1628,16 +1786,10 @@ onMounted(() => {
         </Card>
       </template>
       <template #rail>
-        <OntologyHealthPanel
-          v-if="showHealth"
-          placement="floating"
-          :health="health"
-          :isolated-term-count="isolatedTermCount"
-          @connect="onConnect"
-        />
         <OntologyAuthoringInspector
           v-if="showAuthoringInspector && selectedNode"
           :node="selectedNode"
+          :is-editable="isEditMode"
           :nodes="effectiveGraph?.nodes ?? []"
           :edges="effectiveGraph?.edges ?? []"
           :term="selectedTerm"
@@ -1663,8 +1815,9 @@ onMounted(() => {
         />
       </template>
     </OntologyExplorer>
+    <div v-else-if="displayGraph" class="ontology-studio-view-graph">
     <OntologyStudioGraphStage
-      v-else-if="displayGraph"
+      ref="graphStageRef"
       :test-id="isAllOntologies ? 'all-ontologies-graph' : 'ontology-graph-view'"
       :graph="displayGraph"
       :highlight="highlight"
@@ -1680,12 +1833,15 @@ onMounted(() => {
       :show-data-empty="graphMode === 'data' && (!nativeDataOntologyId || !hasOpenedData)"
       :search-no-hit="searchNoHit"
       :can-edit="false"
+      :show-rail="showRail && !newClassOpen"
+      :can-add-concept="mode === 'edit' && isNativeOntology && canAddConcept && !newClassOpen"
       @update:search="searchQuery = $event"
       @update:graph-mode="changeGraphMode"
       @select-node="onSelectNode"
       @select-edge="onSelectEdge"
       @node-dblclick="onGraphNodeDblClick"
       @refresh="applyScope(scope, { updateRoute: false })"
+      @add-concept="guardDraft(() => handleAddConcept())"
     >
       <template #data>
         <OntologyNativeDataMode
@@ -1695,21 +1851,6 @@ onMounted(() => {
           :selected-concept-id="selectedNodeId"
           :is-active="graphMode === 'data'"
           @select-concept="onSelectNode"
-        />
-      </template>
-      <template #overlays>
-        <Button
-          v-if="mode === 'edit' && isNativeOntology && !newClassOpen"
-          data-testid="ontology-add-concept"
-          size="small"
-          class="ontology-studio-add-concept"
-          @click="newClassOpen = true"
-        >
-          {{ t('label.new-entity', { entity: t('label.concept') }) }}
-        </Button>
-        <OntologyNewClassPanel
-          v-if="mode === 'edit' && isNativeOntology && newClassOpen"
-          @close="newClassOpen = false"
         />
       </template>
       <template #rail>
@@ -1738,13 +1879,20 @@ onMounted(() => {
         />
       </template>
     </OntologyStudioGraphStage>
-    </template>
-    <OntologyCreateDialog
-      :open="showCreateModal"
-      :ontologies="ontologies"
-      @close="showCreateModal = false"
-      @created="onOntologyCreated"
+    <OntologyNewClassPanel
+      v-if="mode === 'edit' && isNativeOntology && newClassOpen && (selectedNativeOntology || ontology) && newClassModel"
+      :ontology="selectedNativeOntology || ontology"
+      :model="newClassModel"
+      :can-create="canCreateNewClass"
+      :can-create-property="canCreateNativeProperty"
+      :can-create-axiom="canCreateNativeAxiom"
+      :on-before-create="onBeforeCreateClass"
+      :on-created="onCreatedClass"
+      :on-lock-change="(locked: boolean) => (nativeAuthoringLocked = locked)"
+      @close="guardDraft(() => (newClassOpen = false))"
     />
+    </div>
+    </template>
     <OntologyNativeImportDialog v-if="isEmptyImportOpen" @close="isEmptyImportOpen = false" />
     </div>
 
@@ -1806,10 +1954,10 @@ onMounted(() => {
   overflow: hidden;
   background: var(--sm-bg-container);
 }
-.ontology-studio-add-concept {
-  position: absolute;
-  top: 16px;
-  right: 16px;
-  z-index: 2;
+.ontology-studio-view-graph {
+  display: flex;
+  min-height: 0;
+  height: 100%;
+  flex: 1 1 auto;
 }
 </style>

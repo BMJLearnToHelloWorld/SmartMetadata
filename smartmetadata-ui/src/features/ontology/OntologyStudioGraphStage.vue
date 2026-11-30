@@ -5,7 +5,10 @@
 <!-- Official AllOntologiesGraphView / OntologyGraphView canvas IA
      around the already-landed G6 primitive: dotted full-height host,
      overlay find-concept + 模型/数据, ControlButtons, keep-canvas
-     data and search-empty shells. -->
+     data and search-empty shells. Official search no-match includes
+     message.check-spelling-or-try-shorter-term. The 320px rail renders
+     only when showRail is true so an unused slot cannot leave an empty
+     column; official tree keeps this same rail when there is content. -->
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -35,6 +38,11 @@ const props = defineProps<{
   searchNoHit?: boolean;
   canEdit?: boolean;
   searchPlaceholderKey?: string;
+  /** Official rail: omit the 320px column when there is nothing to show. */
+  showRail?: boolean;
+  /** Official GraphView canvas add-concept (bottom-right). */
+  canAddConcept?: boolean;
+  emptyKind?: 'hierarchy-empty' | 'filtered-relation-empty' | 'filtered-active-empty' | 'no-terms-empty' | null;
 }>();
 
 const emit = defineEmits<{
@@ -44,6 +52,7 @@ const emit = defineEmits<{
   selectEdge: [edge: OntologyGraphEdge | null];
   nodeDblclick: [id: string];
   refresh: [];
+  addConcept: [];
 }>();
 
 const { t } = useI18n();
@@ -53,9 +62,12 @@ const canvasRef = ref<{
   zoomOut: () => unknown;
   exportAsPng?: () => Promise<void>;
   exportAsSvg?: () => Promise<void>;
+  getNodePositions?: () => Record<string, { x: number; y: number }>;
+  setNodePositions?: (positions?: Record<string, { x: number; y: number }>) => void;
 } | null>(null);
 
 const showCanvas = computed(() => props.surface === 'graph' && props.graphMode === 'model');
+const showRailColumn = computed(() => props.showRail === true);
 
 defineExpose({
   fitView: () => canvasRef.value?.fitView(),
@@ -63,6 +75,9 @@ defineExpose({
   zoomOut: () => canvasRef.value?.zoomOut(),
   exportAsPng: () => canvasRef.value?.exportAsPng?.(),
   exportAsSvg: () => canvasRef.value?.exportAsSvg?.(),
+  getNodePositions: () => canvasRef.value?.getNodePositions?.() ?? {},
+  setNodePositions: (positions?: Record<string, { x: number; y: number }>) =>
+    canvasRef.value?.setNodePositions?.(positions),
 });
 </script>
 
@@ -102,6 +117,16 @@ defineExpose({
           @refresh="emit('refresh')"
         />
       </div>
+      <Button
+        v-if="canAddConcept"
+        type="primary"
+        size="small"
+        data-testid="ontology-canvas-add-concept"
+        class="ontology-studio-graph-stage__add-concept"
+        @click="emit('addConcept')"
+      >
+        {{ t('label.add-entity', { entity: t('label.concept') }) }}
+      </Button>
       <OntologyGraphCanvas
         v-if="showCanvas"
         ref="canvasRef"
@@ -149,10 +174,45 @@ defineExpose({
         data-testid="ontology-graph-search-empty"
       >
         <Typography.Title :level="5">{{ t('label.no-matching-result-plural') }}</Typography.Title>
+        <Typography.Paragraph type="secondary">
+          {{ t('message.check-spelling-or-try-shorter-term') }}
+        </Typography.Paragraph>
+      </div>
+      <div
+        v-else-if="emptyKind === 'hierarchy-empty'"
+        class="ontology-studio-graph-stage__search-empty"
+        data-testid="ontology-graph-hierarchy-empty"
+      >
+        <Typography.Title :level="5">{{ t('label.no-result-for-these-filter-plural') }}</Typography.Title>
+        <Typography.Paragraph type="secondary">{{ t('message.no-hierarchical-relations-found') }}</Typography.Paragraph>
+      </div>
+      <div
+        v-else-if="emptyKind === 'filtered-relation-empty'"
+        class="ontology-studio-graph-stage__search-empty"
+        data-testid="ontology-graph-no-relations"
+      >
+        <Typography.Title :level="5">{{ t('label.no-result-for-these-filter-plural') }}</Typography.Title>
+        <Typography.Paragraph type="secondary">{{ t('message.no-relations-for-selected-filter') }}</Typography.Paragraph>
+      </div>
+      <div
+        v-else-if="emptyKind === 'filtered-active-empty'"
+        class="ontology-studio-graph-stage__search-empty"
+        data-testid="ontology-graph-empty"
+      >
+        <Typography.Title :level="5">{{ t('label.no-result-for-these-filter-plural') }}</Typography.Title>
+        <Typography.Paragraph type="secondary">{{ t('message.no-data-available-for-selected-filter') }}</Typography.Paragraph>
+      </div>
+      <div
+        v-else-if="emptyKind === 'no-terms-empty'"
+        class="ontology-studio-graph-stage__search-empty"
+        data-testid="ontology-graph-empty"
+      >
+        <Typography.Title :level="5">{{ t('message.ontology-empty-title') }}</Typography.Title>
+        <Typography.Paragraph type="secondary">{{ t('message.no-glossary-terms-found') }}</Typography.Paragraph>
       </div>
       <slot name="overlays" />
     </div>
-    <div v-if="$slots.rail" class="ontology-studio-graph-stage__rail">
+    <div v-if="showRailColumn" class="ontology-studio-graph-stage__rail">
       <slot name="rail" />
     </div>
   </div>
@@ -210,6 +270,12 @@ defineExpose({
   border-radius: 8px;
   background: var(--sm-bg-container);
   padding: 4px;
+}
+.ontology-studio-graph-stage__add-concept {
+  position: absolute;
+  z-index: 6;
+  bottom: 16px;
+  right: 16px;
 }
 .ontology-studio-graph-stage__data,
 .ontology-studio-graph-stage__search-empty,
