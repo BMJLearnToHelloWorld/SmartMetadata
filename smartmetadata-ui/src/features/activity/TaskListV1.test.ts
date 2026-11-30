@@ -8,6 +8,7 @@
  */
 import { flushPromises, mount } from '@vue/test-utils';
 import Antd from 'ant-design-vue';
+import { createPinia, setActivePinia } from 'pinia';
 import { describe, expect, it } from 'vitest';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import { createTestI18n } from '@/test/i18n';
@@ -33,6 +34,8 @@ async function mountList(props: Record<string, unknown>) {
       { path: '/', component: { template: '<div />' } },
     ],
   });
+  const pinia = createPinia();
+  setActivePinia(pinia);
   await router.push('/');
   await router.isReady();
   return mount(TaskListV1, {
@@ -41,7 +44,7 @@ async function mountList(props: Record<string, unknown>) {
       emptyPlaceholderDescription: 'You have no open tasks right now. Enjoy a task-free moment!',
       ...props,
     },
-    global: { plugins: [router, Antd, createTestI18n()] },
+    global: { plugins: [pinia, router, Antd, createTestI18n()] },
   });
 }
 

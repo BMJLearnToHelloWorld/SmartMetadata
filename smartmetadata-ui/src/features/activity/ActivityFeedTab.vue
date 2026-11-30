@@ -197,6 +197,7 @@ watch(isTaskActiveTab, (enabled) => {
                 :empty-placeholder-text="emptyPlaceholder.title"
                 :empty-placeholder-description="emptyPlaceholder.description"
                 @task-click="handleTaskClick"
+                @after-close="refresh"
               />
             </div>
             <div v-if="selectedTask" class="activity-feed-tab__detail" data-testid="activity-feed-task-panel">

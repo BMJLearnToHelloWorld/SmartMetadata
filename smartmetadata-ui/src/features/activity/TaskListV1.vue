@@ -24,6 +24,7 @@ const props = withDefaults(
 
 const emit = defineEmits<{
   taskClick: [task: CollaborationTask];
+  afterClose: [];
 }>();
 
 watch(
@@ -67,6 +68,7 @@ function onTaskClick(task: CollaborationTask): void {
       :task="task"
       :is-active="selectedTask?.id === task.id"
       @task-click="onTaskClick"
+      @after-close="emit('afterClose')"
     />
   </div>
 </template>

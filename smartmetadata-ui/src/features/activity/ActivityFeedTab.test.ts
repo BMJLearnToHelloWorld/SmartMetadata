@@ -11,6 +11,7 @@ import Antd from 'ant-design-vue';
 import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMemoryHistory, createRouter } from 'vue-router';
+import { useAuthStore } from '@/stores/auth';
 import { createTestI18n } from '@/test/i18n';
 import type { CollaborationTask } from '@/types/collaboration';
 import { ACTIVITY_FEED_TASK_LIST_FIELDS } from './activityFeedTabs';
@@ -18,10 +19,12 @@ import ActivityFeedTab from './ActivityFeedTab.vue';
 
 const listTasks = vi.fn();
 const getTaskCounts = vi.fn();
+const resolveTask = vi.fn();
 
 vi.mock('@/api/tasks', () => ({
   listTasks: (...args: unknown[]) => listTasks(...args),
   getTaskCounts: (...args: unknown[]) => getTaskCounts(...args),
+  resolveTask: (...args: unknown[]) => resolveTask(...args),
 }));
 
 vi.mock('@/views/collaboration/TaskDetailView.vue', () => ({
@@ -49,9 +52,14 @@ const openTask: CollaborationTask = {
   about: { id: 'e1', type: 'table', name: 'orders' },
 };
 
+let sessionUser: { id: string; name: string } | undefined;
+
 async function mountTab(path = '/table/svc.db.orders/activity_feed/all', extraProps: Record<string, unknown> = {}) {
   const pinia = createPinia();
   setActivePinia(pinia);
+  if (sessionUser) {
+    useAuthStore().user = sessionUser;
+  }
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -82,8 +90,10 @@ async function mountTab(path = '/table/svc.db.orders/activity_feed/all', extraPr
 
 describe('ActivityFeedTab official tasks subtab', () => {
   beforeEach(() => {
+    sessionUser = undefined;
     listTasks.mockReset();
     getTaskCounts.mockReset();
+    resolveTask.mockReset();
     listTasks.mockResolvedValue({ data: [openTask], paging: { total: 1 } });
     getTaskCounts.mockResolvedValue({ open: 2, completed: 4, total: 6 });
   });
@@ -191,4 +201,35 @@ describe('ActivityFeedTab official tasks subtab', () => {
     expect(getTaskCounts.mock.calls.length).toBeGreaterThan(1);
     wrapper.unmount();
   });
+
+  it('refreshes the official list after a TaskFeedCard footer resolve', async () => {
+    const assigned: CollaborationTask = {
+      ...openTask,
+      type: 'TagUpdate',
+      assignees: [{ id: 'current-user-id', type: 'user', name: 'current-user' }],
+      suggestionPayload: {
+        fieldPath: 'tags',
+        currentTags: [],
+        suggestedTags: ['PersonalData.SpecialCategory'],
+        tagsToAdd: ['PersonalData.SpecialCategory'],
+        tagsToRemove: [],
+        suggestedValue: '[{"tagFQN":"PersonalData.SpecialCategory"}]',
+      },
+    };
+    listTasks.mockResolvedValue({ data: [assigned], paging: { total: 1 } });
+    resolveTask.mockResolvedValue({ ...assigned, status: 'Approved' });
+    sessionUser = { id: 'current-user-id', name: 'current-user' };
+    const { wrapper } = await mountTab('/table/svc.db.orders/activity_feed/tasks');
+    expect(listTasks).toHaveBeenCalledTimes(1);
+    await wrapper.get('[data-testid="approve-button"]').trigger('click');
+    await flushPromises();
+    expect(resolveTask).toHaveBeenCalledWith(
+      assigned.id,
+      expect.objectContaining({ resolutionType: 'Approved' }),
+    );
+    expect(listTasks).toHaveBeenCalledTimes(2);
+    expect(getTaskCounts.mock.calls.length).toBeGreaterThan(1);
+    wrapper.unmount();
+  });
+
 });
