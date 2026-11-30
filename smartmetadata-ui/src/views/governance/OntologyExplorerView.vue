@@ -7,8 +7,19 @@ import OntologyDraftProvider from '@/features/ontology/OntologyDraftProvider.vue
 import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
-import { Button, Card, Empty, Form, Input, Radio, Select, Space, Typography, message } from 'ant-design-vue';
-import FormModal from '@/components/shared/FormModal.vue';
+import { Button, Card, Space, Typography, message } from 'ant-design-vue';
+import Loader from '@/components/shared/Loader.vue';
+import OntologyStudioScopeMenu from '@/features/ontology/OntologyStudioScopeMenu.vue';
+import OntologyCreateDialog from '@/features/ontology/OntologyCreateDialog.vue';
+import OntologyEmptyState from '@/features/ontology/OntologyEmptyState.vue';
+import OntologyExplorer from '@/features/ontology/OntologyExplorer.vue';
+import OntologyStudioGraphStage from '@/features/ontology/OntologyStudioGraphStage.vue';
+import OntologyTasksDrawer from '@/features/ontology/OntologyTasksDrawer.vue';
+import OntologyReviewBanner from '@/features/ontology/OntologyReviewBanner.vue';
+import OntologyEditLeaseStatus from '@/features/ontology/OntologyEditLeaseStatus.vue';
+import OntologyNewClassPanel from '@/features/ontology/OntologyNewClassPanel.vue';
+import OntologyNativeImportDialog from '@/features/ontology/OntologyNativeImportDialog.vue';
+import { useOntologyEditLease } from '@/features/ontology/useOntologyEditLease';
 import OntologyStudioHeader from '@/features/ontology/OntologyStudioHeader.vue';
 import OntologyImportExportMenu from '@/features/ontology/OntologyImportExportMenu.vue';
 import OntologyLibrary from '@/views/governance/ontology-library/OntologyLibrary.vue';
@@ -45,7 +56,6 @@ import OntologyStudioSubBar from '@/features/ontology/OntologyStudioSubBar.vue';
 import OntologyStudioWorkspace from '@/features/ontology/OntologyStudioWorkspace.vue';
 import SmTable from '@/components/shared/SmTable.vue';
 import {
-  createOntology,
   getOntology,
   getOntologyConcept,
   getOntologyConceptBindings,
@@ -508,7 +518,12 @@ async function loadCreateGate(): Promise<void> {
   }
 }
 
-const treeIndex = computed(() => buildOntologyTreeIndex(graphData.value));
+const treeIndex = computed(() =>
+  buildOntologyTreeIndex(
+    graphData.value,
+    relationshipTypes.value.map((item) => item.name),
+  ),
+);
 
 const highlightGroups = computed(() => {
   if (scope.value.kind === 'glossaries') {
@@ -575,6 +590,53 @@ const selectedGlossary = computed(() => {
   return id ? glossaries.value.find((item) => item.id === id) : undefined;
 });
 const isCatalogEmpty = computed(() => !scopesLoading.value && ontologies.value.length === 0);
+const isFirstListLoading = computed(
+  () => isAllOntologies.value && scopesLoading.value && !hasLoadedOntologies.value,
+);
+const headerModes = computed(() =>
+  isCatalogEmpty.value || isFirstListLoading.value ? [] : modeTabs.value,
+);
+const showOfficialLoader = computed(
+  () =>
+    isFirstListLoading.value ||
+    (graphLoading.value && !graphData.value && !isCatalogEmpty.value && !errorMessage.value && !graphError.value && !capacityExceeded.value),
+);
+const displayGraph = computed(() => graphData.value ?? { nodes: [], edges: [] });
+const scopeLabel = computed(() => {
+  if (scope.value.kind === 'allOntologies') {
+    return t('label.all-entity', { entity: t('label.ontology-plural').toLocaleLowerCase() });
+  }
+  if (scope.value.kind === 'ontology') {
+    const item = ontologies.value.find((entry) => entry.id === scope.value.ontologyId);
+    return item ? entityLabel(item) : t('label.ontology');
+  }
+  if (scope.value.kind === 'glossaries' && scope.value.glossaryId) {
+    const item = glossaries.value.find((entry) => entry.id === scope.value.glossaryId);
+    return item ? entityLabel(item) : t('label.glossary');
+  }
+  return t('label.all-glossaries');
+});
+const canEditCurrentOntology = computed(() => canEditNativeOntology.value && isNativeOntology.value);
+const reviewTaskId = ref<string | undefined>(undefined);
+const tasksDrawerRef = ref<{
+  openList: () => void;
+  openTask: (id: string) => void;
+  bannerReview: Record<string, unknown> | null;
+  bannerRelease: Record<string, unknown> | null;
+  viewerName: string;
+  viewerId?: string;
+} | null>(null);
+const newClassOpen = ref(false);
+const isEmptyImportOpen = ref(false);
+const {
+  lock: editLeaseLock,
+  state: editLeaseState,
+  retry: retryEditLease,
+} = useOntologyEditLease({
+  isActive: () => mode.value === 'edit' && isGlossaryScope.value,
+  resourceId: () => selectedGlossary.value?.id,
+  resourceType: 'glossary',
+});
 const termCount = computed(() => (graphData.value ? String(graphData.value.nodes.length) : '0'));
 const relationCount = computed(() => (graphData.value ? String(graphData.value.edges.length) : '0'));
 
@@ -755,9 +817,6 @@ const nativeLibraryProps = computed(() => ({
   onOpenOntology: onOpenLibraryOntology,
 }));
 
-const creating = ref(false);
-const formError = ref('');
-const createForm = ref({ name: '', displayName: '', description: '', iri: '', namespace: '' });
 
 const conceptColumns = computed(() => [
   { title: t('ontology.concepts.name'), dataIndex: 'name', key: 'name' },
@@ -1274,35 +1333,25 @@ async function loadScopes(): Promise<void> {
   }
 }
 
-async function onCreate(): Promise<void> {
-  const name = createForm.value.name.trim();
-  const iri = createForm.value.iri.trim();
-  const namespace = createForm.value.namespace.trim();
-  if (!name || !iri || !namespace) {
-    formError.value = t('ontology.createRequired');
-    return;
+async function onOntologyCreated(created: Ontology): Promise<void> {
+  message.success(t('message.ontology-created-add-first-class', { name: entityLabel(created) }));
+  showCreateModal.value = false;
+  newClassOpen.value = true;
+  editSurface.value = 'graph';
+  mode.value = 'edit';
+  ontologies.value = await listAllOntologies();
+  if (created.id) {
+    await applyScope({ kind: 'ontology', ontologyId: created.id });
   }
-  formError.value = '';
-  creating.value = true;
-  try {
-    const created = await createOntology({
-      name,
-      iri,
-      namespace,
-      displayName: createForm.value.displayName.trim() || undefined,
-      description: createForm.value.description.trim() || undefined,
-    });
-    showCreateModal.value = false;
-    message.success(t('ontology.created', { name: created.name }));
-    ontologies.value = await listAllOntologies();
-    if (created.id) {
-      await applyScope({ kind: 'ontology', ontologyId: created.id });
-    }
-  } catch (error) {
-    formError.value = error instanceof Error ? error.message : t('crud.loadFailed');
-  } finally {
-    creating.value = false;
-  }
+}
+
+function onEditOntology(): void {
+  editSurface.value = 'definitions';
+  mode.value = 'edit';
+}
+
+function onScopeMenuChange(next: typeof scope.value): void {
+  void applyScope(next);
 }
 
 watch(
@@ -1339,10 +1388,28 @@ onMounted(() => {
 
 <template>
   <OntologyDraftProvider>
-
-  <div data-testid="ontology-explorer" data-tour-step="ontology-studio" data-tour-page>
-    <OntologyStudioHeader :modes="modeTabs" :mode="mode" @mode-change="onModeChange">
+  <div class="ontology-studio-shell" data-testid="ontology-studio-shell" data-tour-step="ontology-studio" data-tour-page>
+    <OntologyStudioHeader :modes="headerModes" :mode="mode" @mode-change="onModeChange">
+      <template #scopeMenu>
+        <OntologyStudioScopeMenu
+          :scope="scope"
+          :label="scopeLabel"
+          :ontologies="ontologies"
+          :glossaries="glossaries"
+          :is-loading="scopesLoading && !hasLoadedOntologies"
+          :is-error="Boolean(errorMessage) && ontologies.length === 0 && hasLoadedOntologies"
+          :can-create="canCreateOntology"
+          :can-edit="canEditCurrentOntology"
+          @scope-change="onScopeMenuChange"
+          @create-ontology="showCreateModal = true"
+          @edit-ontology="onEditOntology"
+          @retry="loadScopes"
+        />
+      </template>
       <template #actions>
+        <Button data-testid="ontology-tasks-trigger" @click="tasksDrawerRef?.openList()">
+          {{ t('label.task-plural') }}
+        </Button>
         <Button
           data-testid="ontology-library-trigger"
           aria-haspopup="dialog"
@@ -1377,12 +1444,6 @@ onMounted(() => {
           :term-count="termCount"
         />
 
-        <OntologyVersionChip
-          v-if="ontology && showPublicationTrigger"
-          :status="selectedPublicationStatus"
-          :disabled="scopesLoading || Boolean(errorMessage)"
-          @press="openPublication('releases')"
-        />
         <Button
           v-if="showPublicationTrigger"
           type="primary"
@@ -1394,6 +1455,14 @@ onMounted(() => {
         </Button>
       </template>
     </OntologyStudioHeader>
+    <OntologyReviewBanner
+      v-if="tasksDrawerRef?.bannerReview"
+      :review="tasksDrawerRef.bannerReview"
+      :release="tasksDrawerRef.bannerRelease ?? undefined"
+      :viewer-name="tasksDrawerRef.viewerName || ''"
+      :viewer-id="tasksDrawerRef.viewerId"
+      @open="tasksDrawerRef.openTask"
+    />
 
     <OntologyPublicationModal
       v-if="isPublicationOpen && (ontology || isAllOntologies)"
@@ -1430,71 +1499,37 @@ onMounted(() => {
       >
         {{ t('label.new-entity', { entity: t('label.query') }) }}
       </Button>
+      <template #trailing>
+        <OntologyVersionChip
+          v-if="ontology && showPublicationTrigger"
+          :status="selectedPublicationStatus"
+          :disabled="scopesLoading || Boolean(errorMessage)"
+          @press="openPublication('releases')"
+        />
+        <OntologyEditLeaseStatus
+          v-if="mode === 'edit' && isGlossaryScope"
+          :has-resource="Boolean(selectedGlossary)"
+           :lock="editLeaseLock"
+           :state="editLeaseState"
+           @retry="retryEditLease"
+        />
+      </template>
     </OntologyStudioSubBar>
     <div v-show="showViewSurface" data-testid="ontology-studio-view-surface">
     <Typography.Text v-if="errorMessage" type="danger" data-testid="ontology-error">
       {{ errorMessage }}
     </Typography.Text>
-    <Space style="margin-bottom: 16px" data-testid="ontology-controls">
-      <Select
-        :value="scopeKey"
-        data-testid="ontology-scope-select"
-        :placeholder="t('ontology.selectPlaceholder')"
-        style="min-width: 260px"
-        :loading="scopesLoading"
-        @change="onScopeChange"
-      >
-        <Select.OptGroup :label="t('ontology.browser.scopeOntologies')">
-          <Select.Option value="ontology:all">{{ t('ontology.browser.scopeAllOntologies') }}</Select.Option>
-          <Select.Option v-for="item in ontologies" :key="item.id" :value="`ontology:${item.id}`">
-            {{ entityLabel(item) }}
-          </Select.Option>
-        </Select.OptGroup>
-        <Select.OptGroup :label="t('ontology.browser.scopeGlossaries')">
-          <Select.Option value="glossary:all">{{ t('ontology.browser.scopeAllGlossaries') }}</Select.Option>
-          <Select.Option v-for="item in glossaries" :key="item.id" :value="`glossary:${item.id}`">
-            {{ entityLabel(item) }}
-          </Select.Option>
-        </Select.OptGroup>
-      </Select>
-      <OntologyGraphModeTabs v-if="surface === 'graph'" :mode="graphMode" :data-disabled="graphLoading" @change="changeGraphMode" />
-      <GraphSettingsPanel v-if="isSingleGlossaryScope && surface === 'graph'" :settings="graphSettings" @settings-change="onSettingsChange" />
-      <Input
-        v-if="graphMode === 'model'"
-        v-model:value="searchQuery"
-        allow-clear
-        data-testid="ontology-graph-search"
-        :placeholder="t('ontology.browser.searchPlaceholder')"
-        style="width: 240px"
-      />
-      <Button v-if="canCreateOntology" type="primary" data-testid="ontology-create" @click="showCreateModal = true">
-        {{ t('ontology.create') }}
-      </Button>
-    </Space>
-    <Typography.Text v-if="statsLabel" type="secondary" data-testid="ontology-stats" style="display: block; margin-bottom: 12px">
-      {{ statsLabel }}
-    </Typography.Text>
-    <Card v-if="graphLoading" :loading="true" data-testid="ontology-graph-loading" style="margin-bottom: 16px" />
-    <Empty
-      v-if="!scopesLoading && !graphLoading && ontologies.length === 0 && !errorMessage && !graphError && !capacityExceeded"
-      :description="t('ontology.empty')"
-      data-testid="ontology-empty"
-    >
-      <div style="display: flex; flex-direction: column; align-items: center; gap: 12px">
-        <Button
-          type="primary"
-          data-testid="ontology-empty-library"
-          :disabled="!canCreateOntology"
-          @click="openLibrary"
-        >
-          {{ t('label.install-from-library') }}
-        </Button>
-        <Button v-if="canCreateOntology" type="primary" data-testid="ontology-empty-create" @click="showCreateModal = true">
-          {{ t('ontology.create') }}
-        </Button>
-      </div>
-    </Empty>
-    <Card v-if="graphError" data-testid="ontology-graph-error" style="margin-bottom: 16px">
+    <div v-if="showOfficialLoader" data-testid="ontology-graph-loading">
+      <Loader />
+    </div>
+    <OntologyEmptyState
+      v-else-if="isCatalogEmpty && !errorMessage && !graphError && !capacityExceeded"
+      :can-create="canCreateOntology"
+      @install-from-library="openLibrary"
+      @import-file="isEmptyImportOpen = true"
+      @create-from-scratch="showCreateModal = true"
+    />
+    <Card v-else-if="graphError" data-testid="ontology-graph-error" style="margin-bottom: 16px">
       <Typography.Text type="danger">{{ graphError }}</Typography.Text>
       <div style="margin-top: 12px">
         <Button type="primary" data-testid="ontology-graph-retry" @click="applyScope(scope, { updateRoute: false })">
@@ -1513,7 +1548,7 @@ onMounted(() => {
         </span>
       </div>
     </Card>
-    <Card v-if="capacityExceeded" data-testid="ontology-capacity" style="margin-bottom: 16px">
+    <Card v-else-if="capacityExceeded" data-testid="ontology-capacity" style="margin-bottom: 16px">
       <Typography.Text strong>{{ t('ontology.browser.capacityTitle') }}</Typography.Text>
       <Typography.Paragraph type="secondary">
         {{ t('ontology.browser.capacityBody') }}
@@ -1530,190 +1565,189 @@ onMounted(() => {
         </Button>
       </span>
     </Card>
-    <div v-if="searchNoHit" data-testid="ontology-search-empty" style="margin-bottom: 16px">
-      <Empty :description="t('ontology.browser.searchEmpty')" />
-    </div>
-    <div v-if="graphData && !graphLoading && !graphError && !capacityExceeded && !searchNoHit">
-      <div style="display: flex; gap: 16px; align-items: flex-start">
-        <div style="flex: 1; min-width: 0; position: relative">
-          <OntologyGraphCanvas
-            v-if="surface === 'graph' && graphMode === 'model'"
-            :graph="graphData"
-            :can-edit="false"
-            :highlight="highlight"
-            :scope-key="scopeKey"
-            :selected-node-id="selectedNodeId"
-            :selected-edge-id="selectedEdge?.id ?? null"
-            :settings="isGlossaryScope ? graphSettings : undefined"
-            @select-node="onSelectNode"
-            @node-dblclick="onGraphNodeDblClick"
-            @select-edge="onSelectEdge"
-            @canvas-click="onSelectNode(null)"
-          />
-          <OntologyTreeView
-            v-if="surface === 'tree'"
-            :index="treeIndex"
-            :selected-node-id="selectedNodeId"
-            :search-query="searchQuery"
-            @select-node="onSelectNode"
-          />
-          <div v-if="surface === 'graph' && graphMode === 'data' && isGlossaryScope">
-            <Card v-if="dataModeError" data-testid="ontology-data-error" style="margin-bottom: 16px">
-              <Typography.Text type="danger">{{ dataModeError }}</Typography.Text>
-              <div style="margin-top: 12px">
-                <Button type="primary" data-testid="ontology-data-retry" @click="loadDataModeTerms(0)">
-                  {{ t('crud.refresh') }}
-                </Button>
-              </div>
-            </Card>
-            <Card v-if="dataModeLoading && !glossaryDataGraph" :loading="true" data-testid="ontology-data-loading" style="margin-bottom: 16px" />
-            <OntologyDataGraph
-              v-if="glossaryDataGraph"
-              variant="glossary"
-              :data="glossaryDataGraph"
-              :has-more-terms="hasMoreDataTerms"
-              :is-loading-more-terms="dataModeLoadingMore"
-              :selected-node-id="selectedNodeId"
-              @load-more="handleLoadMoreAssets"
-              @load-more-terms="loadMoreDataTerms"
-              @pane-click="onSelectNode(null)"
-              @select-node="onSelectNode"
-            />
-            <Card
-              v-if="pageableTermNodes.length > 0"
-              data-testid="ontology-data-pagination"
-              :title="t('ontology.browser.dataLoadMoreAssets', { count: remainingDataAssets })"
-              style="margin-bottom: 16px"
-            >
-              <Space wrap>
-                <Button
-                  v-for="term in pageableTermNodes"
-                  :key="term.id"
-                  :loading="loadingTermIds.has(term.id)"
-                  :data-testid="`ontology-data-load-more-${term.id}`"
-                  @click="handleLoadMoreAssets(term.id)"
-                >
-                  {{ t('ontology.browser.dataLoadMoreAssetsFor', { label: term.label, remaining: term.remaining }) }}
-                </Button>
-              </Space>
-            </Card>
-          </div>
-          <div v-if="surface === 'graph' && graphMode === 'data' && !isGlossaryScope">
-            <Typography.Text
-              v-if="!nativeDataOntologyId"
-              data-testid="ontology-data-select-concept"
-              type="secondary"
-              style="display: block; margin-bottom: 16px"
-            >
-              {{ t('ontology.browser.dataSelectConcept') }}
-            </Typography.Text>
-            <OntologyNativeDataMode
-              v-if="nativeDataOntologyId && hasOpenedData"
-              :key="nativeDataOntologyId"
-              :ontology-id="nativeDataOntologyId"
-              :selected-concept-id="selectedNodeId"
-              :is-active="graphMode === 'data'"
-              @select-concept="onSelectNode"
-            />
-          </div>
-          <OntologyHealthPanel
-            v-if="showHealth && isGlossaryScope"
-            placement="floating"
-            :health="health"
-            :isolated-term-count="isolatedTermCount"
-            @connect="onConnect"
-          />
-        </div>
-        <div v-if="showRail" style="width: 320px; flex-shrink: 0">
-          <OntologyHealthPanel
-            v-if="showHealth && !isGlossaryScope"
-            placement="sidebar"
-            :health="health"
-            @connect="onConnect"
-          />
-          <OntologyConceptInspector
-            v-if="showConceptInspector && inspectorConcept && inspectorModel"
-            :concept="inspectorConcept"
-            :model="inspectorModel"
-            :relations="inspectorRelations"
-            @close="onSelectNode(null)"
-            @edit="onInspectorEdit"
-            @open-data="onInspectorOpenData"
-            @select-concept="onSelectNode"
-          />
-          <OntologyAuthoringInspector
-            v-if="showAuthoringInspector && selectedNode"
-            :node="selectedNode"
-            :nodes="effectiveGraph?.nodes ?? []"
-            :edges="effectiveGraph?.edges ?? []"
-            :term="selectedTerm"
-            @close="onSelectNode(null)"
-            @select-node="onSelectNode"
-            @show-full-details="openTermDetails"
-          />
-          <OntologyEntityPanel
-            v-if="showEntityPanel && selectedNode"
-            :node="selectedNode"
-            :nodes="effectiveGraph?.nodes ?? []"
-            :edges="effectiveGraph?.edges ?? []"
-            :term="selectedTerm"
-            @close="onSelectNode(null)"
-            @select-node="onSelectNode"
-          />
-          <OntologyRelationDetailsPanel
-            v-if="selectedEdge && surface === 'graph'"
-            :edge="selectedEdge"
-            :nodes="effectiveGraph?.nodes ?? []"
-            :relationship-types="relationshipTypes"
-            @close="onSelectEdge(null)"
-          />
-        </div>
-      </div>
-    </div>
-    <div v-if="scope.kind === 'ontology' && ontology" data-testid="ontology-detail">
-      <Card :loading="detailLoading" :title="entityLabel(ontology)" style="margin-bottom: 16px">
-        <Typography.Paragraph v-if="ontology.description" type="secondary">
-          {{ ontology.description }}
-        </Typography.Paragraph>
-        <Space direction="vertical">
-          <Typography.Text v-if="ontology.iri">{{ t('ontology.iri') }}: {{ ontology.iri }}</Typography.Text>
-          <Typography.Text v-if="ontology.namespace">{{ t('ontology.namespace') }}: {{ ontology.namespace }}</Typography.Text>
-          <Typography.Text v-if="ontology.layer">{{ t('ontology.layer') }}: {{ ontology.layer }}</Typography.Text>
-            <Typography.Text v-if="ontology.owners.length > 0">{{ t('ontology.owners') }}: {{ joinRefNames(ontology.owners) }}</Typography.Text>
-          <Typography.Text v-if="ontology.reviewers.length > 0">{{ t('ontology.reviewers') }}: {{ joinRefNames(ontology.reviewers) }}</Typography.Text>
-        </Space>
-      </Card>
-          </div>
-    <FormModal
-      :get-container="false"
-      :open="showCreateModal"
-      :title="t('ontology.create')"
-      :ok-text="t('crud.create')"
-      :cancel-text="t('crud.cancel')"
-      :confirm-loading="creating"
-      @ok="onCreate"
-      @cancel="showCreateModal = false"
+    <template v-else-if="graphData || (!graphLoading && !isCatalogEmpty)">
+    <Typography.Text v-if="statsLabel" type="secondary" data-testid="ontology-stats" style="display: block; margin-bottom: 12px">
+      {{ statsLabel }}
+    </Typography.Text>
+    <OntologyExplorer
+      v-if="isGlossaryScope && displayGraph"
+      :graph="displayGraph"
+      :glossaries="glossaries"
+      :relationship-types="relationshipTypes"
+      :selected-node-id="selectedNodeId"
+      :selected-edge-id="selectedEdge?.id ?? null"
+      :scope-key="scopeKey"
+      :surface="surface"
+      :is-fetching="graphLoading"
+      :show-settings="isSingleGlossaryScope"
+      @select-node="onSelectNode"
+      @select-edge="onSelectEdge"
+      @node-dblclick="onGraphNodeDblClick"
+      @refresh="applyScope(scope, { updateRoute: false })"
+      @update:graph-mode="changeGraphMode"
     >
-      <Typography.Text v-if="formError" type="danger" data-testid="ontology-form-error">{{ formError }}</Typography.Text>
-      <Form layout="vertical">
-        <Form.Item :label="t('crud.name')" required>
-          <Input v-model:value="createForm.name" data-testid="ontology-create-name" />
-        </Form.Item>
-        <Form.Item :label="t('crud.displayName')" :extra="t('crud.displayNameHelp')">
-          <Input v-model:value="createForm.displayName" />
-        </Form.Item>
-        <Form.Item :label="t('crud.description')">
-          <Input.TextArea v-model:value="createForm.description" :rows="3" data-testid="ontology-create-description" />
-        </Form.Item>
-        <Form.Item :label="t('ontology.iri')" required>
-          <Input v-model:value="createForm.iri" data-testid="ontology-create-iri" />
-        </Form.Item>
-        <Form.Item :label="t('ontology.namespace')" required>
-          <Input v-model:value="createForm.namespace" data-testid="ontology-create-namespace" />
-        </Form.Item>
-      </Form>
-    </FormModal>
+      <template #data>
+        <Card v-if="dataModeError" data-testid="ontology-data-error" style="margin-bottom: 16px">
+          <Typography.Text type="danger">{{ dataModeError }}</Typography.Text>
+          <div style="margin-top: 12px">
+            <Button type="primary" data-testid="ontology-data-retry" @click="loadDataModeTerms(0)">
+              {{ t('crud.refresh') }}
+            </Button>
+          </div>
+        </Card>
+        <Card v-if="dataModeLoading && !glossaryDataGraph" :loading="true" data-testid="ontology-data-loading" style="margin-bottom: 16px" />
+        <OntologyDataGraph
+          v-if="glossaryDataGraph"
+          variant="glossary"
+          :data="glossaryDataGraph"
+          :has-more-terms="hasMoreDataTerms"
+          :is-loading-more-terms="dataModeLoadingMore"
+          :selected-node-id="selectedNodeId"
+          @load-more="handleLoadMoreAssets"
+          @load-more-terms="loadMoreDataTerms"
+          @pane-click="onSelectNode(null)"
+          @select-node="onSelectNode"
+        />
+        <Card
+          v-if="pageableTermNodes.length > 0"
+          data-testid="ontology-data-pagination"
+          :title="t('ontology.browser.dataLoadMoreAssets', { count: remainingDataAssets })"
+          style="margin-bottom: 16px"
+        >
+          <Space wrap>
+            <Button
+              v-for="term in pageableTermNodes"
+              :key="term.id"
+              :loading="loadingTermIds.has(term.id)"
+              :data-testid="`ontology-data-load-more-${term.id}`"
+              @click="handleLoadMoreAssets(term.id)"
+            >
+              {{ t('ontology.browser.dataLoadMoreAssetsFor', { label: term.label, remaining: term.remaining }) }}
+            </Button>
+          </Space>
+        </Card>
+      </template>
+      <template #rail>
+        <OntologyHealthPanel
+          v-if="showHealth"
+          placement="floating"
+          :health="health"
+          :isolated-term-count="isolatedTermCount"
+          @connect="onConnect"
+        />
+        <OntologyAuthoringInspector
+          v-if="showAuthoringInspector && selectedNode"
+          :node="selectedNode"
+          :nodes="effectiveGraph?.nodes ?? []"
+          :edges="effectiveGraph?.edges ?? []"
+          :term="selectedTerm"
+          @close="onSelectNode(null)"
+          @select-node="onSelectNode"
+          @show-full-details="openTermDetails"
+        />
+        <OntologyEntityPanel
+          v-if="showEntityPanel && selectedNode"
+          :node="selectedNode"
+          :nodes="effectiveGraph?.nodes ?? []"
+          :edges="effectiveGraph?.edges ?? []"
+          :term="selectedTerm"
+          @close="onSelectNode(null)"
+          @select-node="onSelectNode"
+        />
+        <OntologyRelationDetailsPanel
+          v-if="selectedEdge && surface === 'graph'"
+          :edge="selectedEdge"
+          :nodes="effectiveGraph?.nodes ?? []"
+          :relationship-types="relationshipTypes"
+          @close="onSelectEdge(null)"
+        />
+      </template>
+    </OntologyExplorer>
+    <OntologyStudioGraphStage
+      v-else-if="displayGraph"
+      :test-id="isAllOntologies ? 'all-ontologies-graph' : 'ontology-graph-view'"
+      :graph="displayGraph"
+      :highlight="highlight"
+      :selected-node-id="selectedNodeId"
+      :selected-edge-id="selectedEdge?.id ?? null"
+      :surface="surface"
+      :graph-mode="graphMode"
+      :search="searchQuery"
+      :settings="isGlossaryScope ? graphSettings : undefined"
+      :scope-key="scopeKey"
+      :tree-index="treeIndex"
+      :is-fetching="graphLoading"
+      :show-data-empty="graphMode === 'data' && (!nativeDataOntologyId || !hasOpenedData)"
+      :search-no-hit="searchNoHit"
+      :can-edit="false"
+      @update:search="searchQuery = $event"
+      @update:graph-mode="changeGraphMode"
+      @select-node="onSelectNode"
+      @select-edge="onSelectEdge"
+      @node-dblclick="onGraphNodeDblClick"
+      @refresh="applyScope(scope, { updateRoute: false })"
+    >
+      <template #data>
+        <OntologyNativeDataMode
+          v-if="nativeDataOntologyId && hasOpenedData"
+          :key="nativeDataOntologyId"
+          :ontology-id="nativeDataOntologyId"
+          :selected-concept-id="selectedNodeId"
+          :is-active="graphMode === 'data'"
+          @select-concept="onSelectNode"
+        />
+      </template>
+      <template #overlays>
+        <Button
+          v-if="mode === 'edit' && isNativeOntology && !newClassOpen"
+          data-testid="ontology-add-concept"
+          size="small"
+          class="ontology-studio-add-concept"
+          @click="newClassOpen = true"
+        >
+          {{ t('label.new-entity', { entity: t('label.concept') }) }}
+        </Button>
+        <OntologyNewClassPanel
+          v-if="mode === 'edit' && isNativeOntology && newClassOpen"
+          @close="newClassOpen = false"
+        />
+      </template>
+      <template #rail>
+        <OntologyHealthPanel
+          v-if="showHealth"
+          placement="sidebar"
+          :health="health"
+          @connect="onConnect"
+        />
+        <OntologyConceptInspector
+          v-if="showConceptInspector && inspectorConcept && inspectorModel"
+          :concept="inspectorConcept"
+          :model="inspectorModel"
+          :relations="inspectorRelations"
+          @close="onSelectNode(null)"
+          @edit="onInspectorEdit"
+          @open-data="onInspectorOpenData"
+          @select-concept="onSelectNode"
+        />
+        <OntologyRelationDetailsPanel
+          v-if="selectedEdge && surface === 'graph'"
+          :edge="selectedEdge"
+          :nodes="effectiveGraph?.nodes ?? []"
+          :relationship-types="relationshipTypes"
+          @close="onSelectEdge(null)"
+        />
+      </template>
+    </OntologyStudioGraphStage>
+    </template>
+    <OntologyCreateDialog
+      :open="showCreateModal"
+      :ontologies="ontologies"
+      @close="showCreateModal = false"
+      @created="onOntologyCreated"
+    />
+    <OntologyNativeImportDialog v-if="isEmptyImportOpen" @close="isEmptyImportOpen = false" />
     </div>
+
     <OntologyStudioWorkspace
       v-if="showDefinitions && selectedNativeOntology"
       :ontology="selectedNativeOntology"
@@ -1759,5 +1793,23 @@ onMounted(() => {
       />
     </div>
   </div>
+  <OntologyTasksDrawer ref="tasksDrawerRef" v-model:task-id="reviewTaskId" />
   </OntologyDraftProvider>
 </template>
+
+<style scoped>
+.ontology-studio-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--sm-bg-container);
+}
+.ontology-studio-add-concept {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 2;
+}
+</style>
