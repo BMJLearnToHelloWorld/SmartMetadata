@@ -554,8 +554,11 @@ def test_reconcile_stale_tables_use_official_per_schema_scope() -> None:
         "svc.db.aetherforge",
         "svc.db.nova_commerce",
     ]
-    assert calls[0]["seen_fqns"] == ["svc.db.aetherforge.kept"]
-    assert calls[1]["seen_fqns"] == ["svc.db.nova_commerce.orders"]
+    # Official passes the full database_source_state into every
+    # per-schema deleteStale, not a per-parent subset.
+    full_seen = ["svc.db.aetherforge.kept", "svc.db.nova_commerce.orders"]
+    assert calls[0]["seen_fqns"] == full_seen
+    assert calls[1]["seen_fqns"] == full_seen
 
 
 def test_mysql_system_schema_excludes_enable_table_reconcile() -> None:
@@ -574,3 +577,90 @@ def test_mysql_system_schema_excludes_enable_table_reconcile() -> None:
     assert "table" in enabled_reconcile_kinds(source)
     assert "storedProcedure" in enabled_reconcile_kinds(source)
 
+
+
+def test_reconcile_stale_soft_deletes_emptied_schema_when_siblings_have_tables() -> None:
+    # Official mark_tables_as_deleted iterates filtered-in schemas,
+    # including a schema that listed zero tables this run, and passes
+    # the full database_source_state. Sibling tables keep seenFqns
+    # non-empty, so leftover tables in the emptied schema are
+    # soft-deleted. allowEmptySeenFqns is not set.
+    client = FakeClient()
+    seen = _seen(
+        table={"svc.db.nova_commerce.orders"},
+        schema={"svc.db.aetherforge", "svc.db.nova_commerce"},
+    )
+    results = reconcile_stale(
+        client,
+        scope_fqn="svc",
+        scope_entity_type="databaseService",
+        seen=seen,
+        enabled_kinds={"table"},
+    )
+    assert [item["path"] for item in results] == ["/v1/tables", "/v1/tables"]
+    calls = sorted(client.calls, key=lambda c: c["scope_fqn"])
+    assert [c["scope_entity_type"] for c in calls] == [
+        "databaseSchema",
+        "databaseSchema",
+    ]
+    assert [c["scope_fqn"] for c in calls] == [
+        "svc.db.aetherforge",
+        "svc.db.nova_commerce",
+    ]
+    full_seen = ["svc.db.nova_commerce.orders"]
+    assert calls[0]["seen_fqns"] == full_seen
+    assert calls[1]["seen_fqns"] == full_seen
+    for call in calls:
+        assert "allow_empty_seen_fqns" not in call
+        assert "allowEmptySeenFqns" not in call
+
+
+def test_reconcile_stale_soft_deletes_emptied_schema_procedures_with_siblings() -> None:
+    # Official mark_stored_procedures_as_deleted uses the same
+    # filtered-schema iteration and full stored_procedure_source_state.
+    client = FakeClient()
+    seen = _seen(
+        storedProcedure={"svc.db.nova_commerce.sp_keep"},
+        schema={"svc.db.aetherforge", "svc.db.nova_commerce"},
+    )
+    results = reconcile_stale(
+        client,
+        scope_fqn="svc",
+        scope_entity_type="databaseService",
+        seen=seen,
+        enabled_kinds={"storedProcedure"},
+    )
+    assert [item["path"] for item in results] == [
+        "/v1/storedProcedures",
+        "/v1/storedProcedures",
+    ]
+    calls = sorted(client.calls, key=lambda c: c["scope_fqn"])
+    assert [c["scope_fqn"] for c in calls] == [
+        "svc.db.aetherforge",
+        "svc.db.nova_commerce",
+    ]
+    full_seen = ["svc.db.nova_commerce.sp_keep"]
+    assert calls[0]["seen_fqns"] == full_seen
+    assert calls[1]["seen_fqns"] == full_seen
+
+
+def test_reconcile_stale_skips_last_table_in_the_only_schema() -> None:
+    # Official keep: allowEmptySeenFqns stays false. When the only
+    # listed schema has no remaining tables, seenFqns is empty and
+    # the server would no-op. Product skips client-side and must not
+    # set the flag. DROP of one of several tables in the same schema
+    # is still covered by test_reconcile_stale_calls_only_enabled_kinds
+    # and the multi-table per-schema test above.
+    client = FakeClient()
+    skipped: list[str] = []
+    results = reconcile_stale(
+        client,
+        scope_fqn="svc",
+        scope_entity_type="databaseService",
+        seen=_seen(schema={"svc.db.public"}),
+        enabled_kinds={"table"},
+        skipped=skipped,
+    )
+    assert results == []
+    assert client.calls == []
+    assert skipped == ["table"]

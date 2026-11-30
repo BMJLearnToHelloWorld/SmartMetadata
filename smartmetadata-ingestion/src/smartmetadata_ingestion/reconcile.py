@@ -247,8 +247,10 @@ def enabled_reconcile_kinds(source: Any, *, skipped: list[str] | None = None) ->
 
     Table and storedProcedure follow official
     ``mark_tables_as_deleted`` / ``mark_stored_procedures_as_deleted``:
-    ``reconcile_stale`` issues one ``deleteStale`` per seen parent
-    ``databaseSchema``. A schema or database filter, or a
+    ``reconcile_stale`` issues one ``deleteStale`` per listed
+    ``databaseSchema`` (including a schema that listed zero children
+    this run) and passes the full kind-level seen set, matching
+    official ``database_source_state``. A schema or database filter, or a
     connection-implied parent scope, therefore must not disable those
     kinds — official still marks deleted tables inside the schemas
     the run listed. Flag-on kinds excluded by the gate are appended
@@ -377,21 +379,27 @@ def _summarize_failed_entries(failed: list[Any], *, limit: int = 3) -> str:
     return "; ".join(parts)
 
 
-def _parent_schema_scopes(seen: SeenSet, kind: str) -> dict[str, list[str]]:
-    """Group seen child FQNs by official databaseSchema parent."""
-    grouped: dict[str, list[str]] = {}
+def _listed_schema_scopes(seen: SeenSet, kind: str) -> list[str]:
+    """Official filtered-in schemas for one per-schema delete kind.
+
+    Official ``mark_tables_as_deleted`` / ``mark_stored_procedures_as_deleted``
+    iterate ``_get_filtered_schema_names``, including a schema that listed
+    zero children this run. Product metadata yields a ``SchemaRecord`` for
+    every selected schema before listing children, so ``seen.fqns("schema")``
+    is that set. Parents of seen children are unioned in so a missing schema
+    record cannot drop a schema that still has children of ``kind``.
+    """
+    scopes: set[str] = set(seen.fqns("schema"))
     for fqn in seen.fqns(kind):
         try:
-            parent = parent_fqn(fqn)
+            scopes.add(parent_fqn(fqn))
         except ValueError:
             logger.warning(
                 "reconcile skipped %s FQN with no parent schema: %r",
                 kind,
                 fqn,
             )
-            continue
-        grouped.setdefault(parent, []).append(fqn)
-    return grouped
+    return sorted(scopes)
 
 
 def _call_delete_stale(
@@ -463,12 +471,17 @@ def reconcile_stale(
 
     Table and storedProcedure kinds, when the workflow scope is a
     databaseService, use official per-schema deleteStale
-    (``scopeEntityType=databaseSchema``, one call per parent schema
-    that listed at least one child). Other kinds keep one service-
-    scoped call. A kind or parent with no seen FQNs is never
-    reconciled — an empty listing cannot be told apart from a listing
-    that never ran, and the server's ``allowEmptySeenFqns`` default
-    (false) is the backstop, never set here. Empty-listing skips are
+    (``scopeEntityType=databaseSchema``, one call per listed schema,
+    including a schema with zero children this run). Each call sends
+    the full kind-level seen set, matching official
+    ``database_source_state`` / ``stored_procedure_source_state``.
+    Other kinds keep one service-scoped call. A kind with no seen
+    FQNs is never reconciled — an empty listing cannot be told apart
+    from a listing that never ran, and the server's
+    ``allowEmptySeenFqns`` default (false) is the backstop, never set
+    here (an empty seen set would otherwise no-op at the server, and
+    must not be widened with ``allowEmptySeenFqns=true``). Empty-listing
+    skips are
     appended to ``skipped`` when provided (one entry per kind) so the
     workflow can count them as sink-step warnings (C-11/B-4). Every
     eligible kind is attempted even when an earlier one fails; any
@@ -486,8 +499,15 @@ def reconcile_stale(
         if expected_scope != scope_entity_type or kind not in enabled:
             continue
         if kind in _PER_SCHEMA_KINDS and scope_entity_type == "databaseService":
-            scopes = _parent_schema_scopes(seen, kind)
-            if not scopes:
+            schema_fqns = _listed_schema_scopes(seen, kind)
+            seen_fqns = seen.fqns(kind)
+            # Official still *calls* delete with an empty source state, but
+            # the server no-ops because allowEmptySeenFqns defaults to false.
+            # Skip that empty-kind case client-side (same deletion outcome,
+            # keeps empty-run / last-table-in-the-only-schema safety). When
+            # the kind-level seen set is non-empty, also iterate schemas
+            # that listed zero children this run.
+            if not seen_fqns:
                 logger.info(
                     "reconcile skipped path=%s scope=%s: empty listing (no %s seen)",
                     path,
@@ -497,14 +517,14 @@ def reconcile_stale(
                 if skipped is not None:
                     skipped.append(kind)
                 continue
-            for schema_fqn, child_fqns in scopes.items():
+            for schema_fqn in schema_fqns:
                 _call_delete_stale(
                     client,
                     path=path,
                     kind=kind,
                     scope_fqn=schema_fqn,
                     scope_entity_type="databaseSchema",
-                    seen_fqns=child_fqns,
+                    seen_fqns=seen_fqns,
                     dry_run=dry_run,
                     results=results,
                     failures=failures,
