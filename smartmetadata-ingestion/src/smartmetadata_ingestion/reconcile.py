@@ -232,32 +232,45 @@ def _level_narrowing(
 
 
 def enabled_reconcile_kinds(source: Any, *, skipped: list[str] | None = None) -> frozenset[str]:
-    """The kinds this run may reconcile: flag on AND listing complete.
+    """The kinds this run may reconcile when the official ``markDeleted*`` flag is on.
 
-    A kind reconciles only when its own ``markDeleted*`` flag is true
-    AND its *own-level* listing is complete enough for the scope
-    ``reconcile_stale`` will use. A toggle that suppresses part of the
-    kind (``includeTables``/``includeViews`` off leaves views or
-    tables out of the seen set) still disables table/procedure
-    reconcile: the seen set would be missing a subset of the kind.
-    The same is true of an include/exclude pattern on the kind
-    itself. Schema and database kinds are still service-scoped, so a
-    schema/database include, exclude, or connection-implied scope
-    still disables those kinds.
+    Table and storedProcedure follow official ``mark_tables_as_deleted`` /
+    ``mark_stored_procedures_as_deleted``: those functions run whenever
+    their flag is true. Official ``get_tables_name_and_type`` and stored
+    procedure producers already omit names that fail
+    ``tableFilterPattern`` or ``storedProcedureFilterPattern``, and omit
+    tables or views when ``includeTables`` / ``includeViews`` is false
+    (and procedures when ``includeStoredProcedures`` is false). Only the
+    listed names enter ``database_source_state`` /
+    ``stored_procedure_source_state``. Official still calls
+    ``deleteStale`` with that (possibly partial) seen set, so a
+    filtered-out table or an omitted view is soft-deleted when the
+    kind-level seen set is non-empty. This gate must not invent a skip
+    for those own-level patterns or inclusion toggles.
 
-    Table and storedProcedure follow official
-    ``mark_tables_as_deleted`` / ``mark_stored_procedures_as_deleted``:
+    An empty kind-level seen set is still a no-op in ``reconcile_stale``
+    (official server ``allowEmptySeenFqns`` defaults to false and is
+    never set). That covers ``includeTables`` and ``includeViews`` both
+    off, and an empty procedure listing.
+
     ``reconcile_stale`` issues one ``deleteStale`` per listed
     ``databaseSchema`` (including a schema that listed zero children
     this run) and passes the full kind-level seen set, matching
     official ``database_source_state``. A schema or database filter, or a
     connection-implied parent scope, therefore must not disable those
     kinds — official still marks deleted tables inside the schemas
-    the run listed. Flag-on kinds excluded by the gate are appended
-    to ``skipped`` when provided (one entry per kind) so the workflow
-    can count them as sink-step warnings (C-11/B-4); kinds whose flag
-    is off are never reported — reconcile was never requested for
-    them.
+    the run listed.
+
+    Schema and database kinds are still service-scoped, so a
+    schema/database include, exclude, or connection-implied scope
+    still disables those kinds. Aligning official filtered-out
+    schema/database deletion would also require official per-database
+    schema ``deleteStale`` scope, which this gate does not reopen.
+
+    Flag-on kinds excluded by the gate are appended to ``skipped``
+    when provided (one entry per kind) so the workflow can count them
+    as sink-step warnings (C-11/B-4); kinds whose flag is off are
+    never reported — reconcile was never requested for them.
 
     Remainder: connectors also hardcode system exclusions (MySQL-family
     schemas, Doris/MSSQL system schemas, system databases/catalogs on
@@ -265,25 +278,19 @@ def enabled_reconcile_kinds(source: Any, *, skipped: list[str] | None = None) ->
     names are treated as non-catalogable. Because table/procedure
     reconcile is now per listed schema, an entity under a
     never-listed system schema is left untouched, matching official
-    per-schema ``delete_entity_from_source``. Schema and database
-    kinds remain service-scoped and stay gated when their listing is
-    partial.
+    per-schema ``delete_entity_from_source``.
     ADR:2026-11-14-agent-capability-batch1
     """
     # Kind -> (flag attribute, suppressing-toggle attributes that must
-    # all be true). Patterns live in _LEVEL_PATTERNS, ancestors in
-    # _KIND_ANCESTORS.
+    # all be true). Official mark_tables_as_deleted /
+    # mark_stored_procedures_as_deleted have no inclusion-toggle skip,
+    # so table and storedProcedure toggles stay empty. Patterns live in
+    # _LEVEL_PATTERNS, ancestors in _KIND_ANCESTORS.
     completeness: dict[str, tuple[str, tuple[str, ...]]] = {
-        "table": (
-            "mark_deleted_tables",
-            ("include_tables_enabled", "include_views"),
-        ),
+        "table": ("mark_deleted_tables", ()),
         "schema": ("mark_deleted_schemas", ()),
         "database": ("mark_deleted_databases", ()),
-        "storedProcedure": (
-            "mark_deleted_stored_procedures",
-            ("include_stored_procedures_enabled",),
-        ),
+        "storedProcedure": ("mark_deleted_stored_procedures", ()),
         "topic": ("mark_deleted_topics", ()),
         "chart": ("mark_deleted_charts", ()),
         "dashboard": ("mark_deleted_dashboards", ()),
@@ -314,23 +321,28 @@ def enabled_reconcile_kinds(source: Any, *, skipped: list[str] | None = None) ->
             if skipped is not None:
                 skipped.append(kind)
             continue
-        narrowed: tuple[str, str] | None = None
-        for level in (kind, *_KIND_ANCESTORS.get(kind, ())):
-            reason = _level_narrowing(source, level, connection, scope)
-            if reason is not None:
-                narrowed = (level, reason)
-                break
-        if narrowed is not None:
-            level, reason = narrowed
-            logger.info(
-                "reconcile skipped for %s: listing narrowed by %s on %s",
-                kind,
-                reason,
-                level,
-            )
-            if skipped is not None:
-                skipped.append(kind)
-            continue
+        # Official mark_tables / mark_stored_procedures do not skip when
+        # the kind's own listing is filtered. Schema and database kinds
+        # remain service-scoped and stay gated when their listing is
+        # partial.
+        if kind not in _PER_SCHEMA_KINDS:
+            narrowed: tuple[str, str] | None = None
+            for level in (kind, *_KIND_ANCESTORS.get(kind, ())):
+                reason = _level_narrowing(source, level, connection, scope)
+                if reason is not None:
+                    narrowed = (level, reason)
+                    break
+            if narrowed is not None:
+                level, reason = narrowed
+                logger.info(
+                    "reconcile skipped for %s: listing narrowed by %s on %s",
+                    kind,
+                    reason,
+                    level,
+                )
+                if skipped is not None:
+                    skipped.append(kind)
+                continue
         enabled.add(kind)
     return frozenset(enabled)
 

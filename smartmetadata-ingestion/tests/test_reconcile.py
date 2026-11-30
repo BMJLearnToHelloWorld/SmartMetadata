@@ -196,11 +196,18 @@ def test_enabled_kinds_follow_schema_defaults() -> None:
     }
 
 
-def test_enabled_kinds_skip_narrowed_listings() -> None:
-    assert "table" not in enabled_reconcile_kinds(
-        _source(include_tables=["^orders$"])
+def test_enabled_kinds_table_filters_do_not_skip_table_reconcile() -> None:
+    # Official mark_tables_as_deleted still runs when tableFilterPattern
+    # is set. Schema and database kinds stay service-scoped and remain
+    # gated when their own listing is narrowed.
+    assert "table" in enabled_reconcile_kinds(_source(include_tables=["^orders$"]))
+    assert "table" in enabled_reconcile_kinds(_source(exclude_tables=["^tmp_"]))
+    assert "storedProcedure" in enabled_reconcile_kinds(
+        _source(include_stored_procedures=["^sp_keep$"])
     )
-    assert "table" not in enabled_reconcile_kinds(_source(exclude_tables=["^tmp_"]))
+    assert "storedProcedure" in enabled_reconcile_kinds(
+        _source(exclude_stored_procedures=["^sp_tmp_"])
+    )
     assert "schema" not in enabled_reconcile_kinds(
         _source(mark_deleted_schemas=True, include_schemas=["public"])
     )
@@ -233,13 +240,17 @@ def test_enabled_kinds_empty_default_excludes_do_not_narrow() -> None:
     )
 
 
-def test_enabled_kinds_skip_suppressed_listings() -> None:
-    # includeTables=false leaves tables out of the seen set, and
-    # includeViews=false leaves views (table-kind entities) out: either
-    # makes the table listing partial.
-    assert "table" not in enabled_reconcile_kinds(_source(include_tables_enabled=False))
-    assert "table" not in enabled_reconcile_kinds(_source(include_views=False))
-    assert "storedProcedure" not in enabled_reconcile_kinds(
+def test_enabled_kinds_include_toggles_do_not_skip_table_reconcile() -> None:
+    # Official mark_tables_as_deleted / mark_stored_procedures_as_deleted
+    # do not inspect includeTables / includeViews / includeStoredProcedures.
+    # Omitted names are simply absent from the seen set; an empty listing
+    # is a no-op later in reconcile_stale, not a kind-level skip here.
+    assert "table" in enabled_reconcile_kinds(_source(include_tables_enabled=False))
+    assert "table" in enabled_reconcile_kinds(_source(include_views=False))
+    assert "table" in enabled_reconcile_kinds(
+        _source(include_tables_enabled=False, include_views=False)
+    )
+    assert "storedProcedure" in enabled_reconcile_kinds(
         _source(include_stored_procedures_enabled=False)
     )
 
@@ -298,7 +309,7 @@ def test_enabled_kinds_narrowing_does_not_flow_downward() -> None:
         mark_deleted_schemas=True, include_tables=["^orders$"]
     )
     kinds = enabled_reconcile_kinds(source)
-    assert "table" not in kinds
+    assert "table" in kinds
     assert "schema" in kinds
     assert "storedProcedure" in kinds
 
@@ -497,13 +508,14 @@ def test_enabled_kinds_reports_gate_skipped_kinds() -> None:
         ),
         skipped=skipped,
     )
-    assert "table" not in enabled
+    assert "table" in enabled
     assert "schema" not in enabled
     assert "storedProcedure" in enabled
-    # include_tables still disables the table kind (own-level
-    # listing is partial). A schema include no longer disables
+    # Official still reconciles tables and procedures when a table
+    # include is set. A schema include still disables the
+    # service-scoped schema kind, and no longer disables
     # storedProcedure: official reconciles procedures per schema.
-    assert sorted(skipped) == ["schema", "table"]
+    assert skipped == ["schema"]
 
 
 def test_enabled_kinds_does_not_report_flag_off_kinds() -> None:
@@ -651,6 +663,86 @@ def test_reconcile_stale_skips_last_table_in_the_only_schema() -> None:
     # set the flag. DROP of one of several tables in the same schema
     # is still covered by test_reconcile_stale_calls_only_enabled_kinds
     # and the multi-table per-schema test above.
+    client = FakeClient()
+    skipped: list[str] = []
+    results = reconcile_stale(
+        client,
+        scope_fqn="svc",
+        scope_entity_type="databaseService",
+        seen=_seen(schema={"svc.db.public"}),
+        enabled_kinds={"table"},
+        skipped=skipped,
+    )
+    assert results == []
+    assert client.calls == []
+    assert skipped == ["table"]
+
+
+def test_reconcile_stale_soft_deletes_tables_filtered_out_by_include_exclude() -> None:
+    # Official mark_tables_as_deleted runs when tableFilterPattern is
+    # set. Only listed tables enter database_source_state; filtered-out
+    # names are absent from seenFqns, so a non-empty kind-level set
+    # soft-deletes them. allowEmptySeenFqns stays unset.
+    source = _source(include_tables=["^orders$"], exclude_tables=["^tmp_"])
+    assert "table" in enabled_reconcile_kinds(source)
+    client = FakeClient()
+    seen = _seen(
+        table={"svc.db.public.orders"},
+        schema={"svc.db.public"},
+    )
+    results = reconcile_stale(
+        client,
+        scope_fqn="svc",
+        scope_entity_type="databaseService",
+        seen=seen,
+        enabled_kinds={"table"},
+    )
+    assert [item["path"] for item in results] == ["/v1/tables"]
+    assert len(client.calls) == 1
+    call = client.calls[0]
+    assert call["scope_entity_type"] == "databaseSchema"
+    assert call["scope_fqn"] == "svc.db.public"
+    assert call["seen_fqns"] == ["svc.db.public.orders"]
+    assert "svc.db.public.tmp_orders" not in call["seen_fqns"]
+    assert "allow_empty_seen_fqns" not in call
+    assert "allowEmptySeenFqns" not in call
+
+
+def test_reconcile_stale_soft_deletes_omitted_views_when_tables_were_listed() -> None:
+    # Official includeViews=false omits views from get_tables_name_and_type,
+    # so they never enter database_source_state. mark_tables_as_deleted
+    # still runs; if some tables were listed, omitted views are stale.
+    source = _source(include_views=False)
+    assert "table" in enabled_reconcile_kinds(source)
+    client = FakeClient()
+    seen = _seen(
+        table={"svc.db.public.orders"},
+        schema={"svc.db.public"},
+    )
+    results = reconcile_stale(
+        client,
+        scope_fqn="svc",
+        scope_entity_type="databaseService",
+        seen=seen,
+        enabled_kinds={"table"},
+    )
+    assert [item["path"] for item in results] == ["/v1/tables"]
+    call = client.calls[0]
+    assert call["scope_entity_type"] == "databaseSchema"
+    assert call["scope_fqn"] == "svc.db.public"
+    assert call["seen_fqns"] == ["svc.db.public.orders"]
+    assert "svc.db.public.orders_v" not in call["seen_fqns"]
+    assert "allow_empty_seen_fqns" not in call
+    assert "allowEmptySeenFqns" not in call
+
+
+def test_reconcile_stale_empty_listing_when_include_tables_and_views_off_is_noop() -> None:
+    # Official includeTables=false and includeViews=false leaves
+    # database_source_state empty. Official still calls deleteStale;
+    # the server no-ops because allowEmptySeenFqns defaults to false.
+    # Product skips the call client-side and must not set the flag.
+    source = _source(include_tables_enabled=False, include_views=False)
+    assert "table" in enabled_reconcile_kinds(source)
     client = FakeClient()
     skipped: list[str] = []
     results = reconcile_stale(
