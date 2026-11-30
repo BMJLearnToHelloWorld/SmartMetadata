@@ -42,7 +42,7 @@ const enUS = {
     'axiom-plural': 'Axioms',
     'you': 'You',
     'boolean': 'Boolean',
-    'date-time': 'Date time',
+    'date-time': 'Date and time',
     'decimal': 'Decimal',
     'enum': 'Enum',
     'integer': 'Integer',
@@ -54,6 +54,8 @@ const enUS = {
     'definition': 'Definition',
     'governance': 'Governance',
     'add-property': 'Add property',
+    'label': 'Label',
+    'select': 'Select',
     'no-result-for-these-filter-plural': 'No results for these filters',
 
     'all': 'All',

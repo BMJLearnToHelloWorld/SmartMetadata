@@ -437,7 +437,7 @@ const showRetryUnknown = computed(() => apply.outcomeUnknown.value);
         {{ t('label.identifier') }}
       </Checkbox>
       <Button data-testid="new-class-add-property" :disabled="!rowValid || locked || !canCreateProperty" @click="addProperty">
-        {{ t('label.add-property') }}
+        {{ t('label.add') }}
       </Button>
       <Typography.Text strong>{{ t('label.governance') }}</Typography.Text>
       <label>{{ t('label.layer') }}</label>

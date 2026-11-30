@@ -70,17 +70,17 @@ const statusLabel = computed(() => {
   font-weight: 500;
 }
 .ontology-edit-lease-status.is-owned {
-  border-color: var(--sm-color-success, #95de64);
-  background: var(--sm-bg-success, #f6ffed);
-  color: var(--sm-color-success, #389e0d);
+  border-color: var(--sm-color-success);
+  background: var(--sm-color-success-bg);
+  color: var(--sm-color-success-text);
 }
 .ontology-edit-lease-status__dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--sm-color-warning, #faad14);
+  background: var(--sm-color-warning);
 }
 .ontology-edit-lease-status.is-owned .ontology-edit-lease-status__dot {
-  background: var(--sm-color-success, #389e0d);
+  background: var(--sm-color-success);
 }
 </style>

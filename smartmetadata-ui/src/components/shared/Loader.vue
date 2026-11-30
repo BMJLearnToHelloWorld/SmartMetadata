@@ -61,14 +61,14 @@ withDefaults(
   margin: 8px auto;
 }
 .sm-loader--success {
-  border-top-color: var(--sm-color-success, #389e0d);
+  border-top-color: var(--sm-color-success);
 }
 .sm-loader--error {
-  border-top-color: var(--sm-color-error, #cf1322);
+  border-top-color: var(--sm-color-error);
 }
 .sm-loader--white {
-  border-color: rgba(255, 255, 255, 0.35);
-  border-top-color: #fff;
+  border-color: var(--sm-text-on-primary-muted);
+  border-top-color: var(--sm-text-on-primary);
 }
 @keyframes sm-loader-spin {
   to {

@@ -42,7 +42,7 @@ const zhCN = {
     'axiom-plural': '公理',
     'you': '您',
     'boolean': '布尔值',
-    'date-time': '日期时间',
+    'date-time': '日期和时间',
     'decimal': '小数',
     'enum': '枚举',
     'integer': '整数',
@@ -54,6 +54,8 @@ const zhCN = {
     'definition': '定义',
     'governance': '数据治理',
     'add-property': '添加属性',
+    'label': '标签',
+    'select': '选择',
     'no-result-for-these-filter-plural': '没有符合这些筛选条件的结果',
 
     'service-type': '服务类型',
