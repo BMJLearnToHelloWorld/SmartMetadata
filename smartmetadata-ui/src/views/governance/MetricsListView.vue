@@ -55,6 +55,11 @@ import {
 } from '@/features/metrics/metricBulkDelete';
 import { useMetricCreateDrawer } from '@/features/metrics/useMetricCreateDrawer';
 import { useBulkEditScopeStore } from '@/stores/bulkEditScope';
+import { useAuthStore } from '@/stores/auth';
+import {
+  getVisibleMetricTableColumns,
+  setSelectedEntityTableColumns,
+} from '@/stores/currentUserPreferences';
 import { usePermissionStore } from '@/stores/permissions';
 import type { EntityRef, SearchHit, TagRef } from '@/types/api';
 import { entityLabel } from '@/features/crud/paging';
@@ -216,26 +221,20 @@ function getInitialViewMode(): MetricViewMode {
   return window.matchMedia?.('(max-width: 767px)').matches ? 'card' : 'table';
 }
 
-function readVisibleColumns(): MetricColumnId[] {
-  try {
-    const parsed = JSON.parse(
-      window.localStorage.getItem(METRIC_COLUMN_PREFERENCE_KEY) ?? '',
-    ) as unknown;
-    if (Array.isArray(parsed)) {
-      const kept = parsed.filter((item): item is MetricColumnId =>
-        (ALL_COLUMN_IDS as string[]).includes(String(item)),
-      );
-      return kept.length > 0 ? kept : [...DEFAULT_VISIBLE_COLUMNS];
-    }
-  } catch {
-    // Corrupt preferences fall back to the official default columns.
-  }
-  return [...DEFAULT_VISIBLE_COLUMNS];
+function readVisibleColumns(userName?: string): MetricColumnId[] {
+  // Official MetricListPage: preferences.selectedEntityTableColumns['metricList']
+  // from useCurrentUserStore (local persist user-preferences-store).
+  return getVisibleMetricTableColumns(
+    userName,
+    ALL_COLUMN_IDS,
+    DEFAULT_VISIBLE_COLUMNS,
+  );
 }
 
 const { t } = useI18n();
 const router = useRouter();
 const route = useRoute();
+const authStore = useAuthStore();
 const permissionStore = usePermissionStore();
 const scopeStore = useBulkEditScopeStore();
 
@@ -259,7 +258,7 @@ const debouncedSearch = ref('');
 const statusFilter = ref('');
 const isTreeMode = computed(() => statusFilter.value === '');
 const viewMode = ref<MetricViewMode>(getInitialViewMode());
-const visibleColumns = ref<MetricColumnId[]>(readVisibleColumns());
+const visibleColumns = ref<MetricColumnId[]>(readVisibleColumns(authStore.user?.name));
 const page = ref(1);
 const total = ref(0);
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / METRIC_PAGE_SIZE)));
@@ -757,11 +756,7 @@ function toggleColumn(id: MetricColumnId): void {
     ? visibleColumns.value.filter((column) => column !== id)
     : [...ALL_COLUMN_IDS.filter((column) => visibleColumns.value.includes(column) || column === id)];
   visibleColumns.value = next;
-  try {
-    window.localStorage.setItem(METRIC_COLUMN_PREFERENCE_KEY, JSON.stringify(next));
-  } catch {
-    // A denied storage write leaves the in-memory columns in place.
-  }
+  setSelectedEntityTableColumns(authStore.user?.name, METRIC_COLUMN_PREFERENCE_KEY, next);
 }
 
 function onBulkEdit(): void {

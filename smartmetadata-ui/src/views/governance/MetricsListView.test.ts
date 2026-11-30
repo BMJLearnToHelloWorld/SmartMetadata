@@ -10,7 +10,13 @@ import { createMemoryHistory, createRouter } from 'vue-router';
 import { ApiError } from '@/api/client';
 import { createTestI18n } from '@/test/i18n';
 import MetricCreateDrawer from '@/components/governance/MetricCreateDrawer.vue';
+import { useAuthStore } from '@/stores/auth';
 import { useBulkEditScopeStore } from '@/stores/bulkEditScope';
+import {
+  METRIC_TABLE_PREFERENCE_KEY,
+  USER_PREFERENCES_STORE_KEY,
+  setSelectedEntityTableColumns,
+} from '@/stores/currentUserPreferences';
 import MetricsListView from './MetricsListView.vue';
 
 const getMetricHierarchy = vi.fn();
@@ -143,9 +149,12 @@ function hierarchyPage(data: unknown[], total: number) {
   return { data, total, after: undefined, before: undefined };
 }
 
-async function mountView(query: Record<string, string> = {}, attach = false) {
+async function mountView(query: Record<string, string> = {}, attach = false, userName?: string) {
   const pinia = createPinia();
   setActivePinia(pinia);
+  if (userName) {
+    useAuthStore().user = { name: userName };
+  }
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -436,6 +445,15 @@ describe('MetricsListView', () => {
   it('respects a stored column preference', async () => {
     localStorage.setItem('metricList', JSON.stringify(['owners']));
     const { wrapper } = await mountView();
+    expect(wrapper.text()).not.toContain('Description');
+    expect(wrapper.find('[data-testid="metrics-customize-columns"]').exists()).toBe(true);
+  });
+
+  it('respects official user-preferences-store metricList columns', async () => {
+    setSelectedEntityTableColumns('alice', METRIC_TABLE_PREFERENCE_KEY, ['owners']);
+    const raw = JSON.parse(localStorage.getItem(USER_PREFERENCES_STORE_KEY) ?? '');
+    expect(raw.state.preferences.alice.selectedEntityTableColumns.metricList).toEqual(['owners']);
+    const { wrapper } = await mountView({}, false, 'alice');
     expect(wrapper.text()).not.toContain('Description');
     expect(wrapper.find('[data-testid="metrics-customize-columns"]').exists()).toBe(true);
   });
