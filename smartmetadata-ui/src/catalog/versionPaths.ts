@@ -39,12 +39,24 @@
  *  GovernanceVersionView: governance-domain-version,
  *  quality-test-case-version, quality-test-case-version-tab.
  */
-import { getDataProductDetailsPath, getDataProductVersionPath, getDomainDetailsPath, getDomainVersionPath as officialDomainVersionPath } from "@/catalog/marketplacePaths";
+import {
+  getDataProductDetailsPath,
+  getDataProductVersionPath as officialDataProductVersionPath,
+  getDomainDetailsPath,
+  getDomainVersionPath as officialDomainVersionPath,
+} from '@/catalog/marketplacePaths';
 
 export type GovernanceVersionKind = 'domain' | 'dataProduct' | 'glossary' | 'term' | 'classification' | 'tag' | 'testCase';
 
 export function getDomainVersionPath(fqn: string, version: string): string {
   return officialDomainVersionPath(fqn, version);
+}
+
+// Official has no getDataProductVersionPath; DataProductsDetailsPage uses
+// getVersionPath(EntityType.DATA_PRODUCT, fqn, version[, tab]) which builds
+// /dataProduct/:fqn/versions/:version[/:tab]. This is that helper.
+export function getDataProductVersionPath(fqn: string, version: string, tab?: string): string {
+  return officialDataProductVersionPath(fqn, version, tab);
 }
 
 export function getGlossaryVersionPath(id: string, version: string): string {
@@ -97,7 +109,9 @@ export function getGovernanceVersionPath(kind: GovernanceVersionKind, id: string
 export function getGovernanceDetailPath(kind: GovernanceVersionKind, id: string): string {
   switch (kind) {
     case 'domain':
-      return `/domain/${encodeURIComponent(id)}`;
+      return getDomainDetailsPath(id);
+    case 'dataProduct':
+      return getDataProductDetailsPath(id);
     case 'glossary':
       return `/governance/glossaries/${encodeURIComponent(id)}`;
     case 'term':
