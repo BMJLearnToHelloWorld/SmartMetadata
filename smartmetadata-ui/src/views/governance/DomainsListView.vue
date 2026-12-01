@@ -285,9 +285,13 @@ void checkPermission();
     </template>
     <template v-if="view === 'tree'" #content>
       <DomainTreeView
-        :search-query="listing.searchInput.value"
+        :search-query="listing.appliedSearch.value"
+        :filters="listing.filters.value"
         :refresh-token="treeRefreshToken"
+        :can-create="canCreate"
         @open="(domain) => openDomain(domain)"
+        @clear-search="listing.handleClearAll"
+        @add="createOpen = true"
       />
     </template>
     <template #empty>

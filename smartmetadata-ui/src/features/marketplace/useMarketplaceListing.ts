@@ -80,6 +80,8 @@ export function useMarketplaceListing<T>(options: UseMarketplaceListingOptions<T
   currentPage: Ref<number>;
   pageSize: number;
   searchInput: Ref<string>;
+  /** Official urlState.searchQuery: applied / debounced q, not the live input. */
+  appliedSearch: Ref<string>;
   filters: Ref<Record<string, string[]>>;
   aggregations: Ref<Record<string, ListingAggregationBucket[]>>;
   defaultQueryFilter: string | undefined;
@@ -262,6 +264,7 @@ export function useMarketplaceListing<T>(options: UseMarketplaceListingOptions<T
     currentPage,
     pageSize,
     searchInput,
+    appliedSearch: debouncedSearch,
     filters,
     aggregations,
     defaultQueryFilter,

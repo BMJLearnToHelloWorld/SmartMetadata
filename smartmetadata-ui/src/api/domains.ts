@@ -15,6 +15,7 @@ import { apiRequest } from './client';
 import { searchAssets } from './search';
 import { addBulkAssets, removeBulkAssets, type BulkAssetResult } from './bulkAssets';
 import { mapCertification, mapTags } from './entities';
+import { escapeESReservedCharacters } from '@/catalog/escapeESReservedCharacters';
 
 
 function mapStyle(raw: unknown): EntityStyle | undefined {
@@ -122,12 +123,31 @@ export function listDomains(query: ListDomainsQuery = {}): Promise<Paged<Domain>
  * an empty query to `*` and the ES query_string handles the term, so the
  * term is passed as-is.
  */
+export interface SearchDomainsOptions {
+  /** Official domainBuildESQuery payload; omitted when no filters are active. */
+  queryFilter?: Record<string, unknown>;
+  /** Official domainAPI.searchDomains always sets getHierarchy: true. */
+  getHierarchy?: boolean;
+}
+
+/**
+ * Official rest/domainAPI.ts searchDomains: GET /v1/search/query with
+ * q=*escaped*, index=domain, track_total_hits, and optional query_filter.
+ * Product keeps from/size (official uses page * PAGE_SIZE_MEDIUM).
+ */
 export async function searchDomains(
   query: string,
   from = 0,
   size = 25,
+  options?: SearchDomainsOptions,
 ): Promise<Paged<Domain>> {
-  const page = await searchAssets(query, from, size, { index: 'domain' });
+  const escaped = escapeESReservedCharacters(query ?? '');
+  const page = await searchAssets(`*${escaped}*`, from, size, {
+    index: 'domain',
+    trackTotalHits: true,
+    query_filter: options?.queryFilter ? JSON.stringify(options.queryFilter) : undefined,
+    getHierarchy: options?.getHierarchy !== false,
+  });
   return {
     data: page.hits.flatMap((hit: SearchHit) => {
       const domain = hitToDomain(hit);
