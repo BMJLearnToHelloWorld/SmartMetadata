@@ -16,7 +16,7 @@ import type { OntologyImportFormat, OntologyImportResult } from '@/utils/ontolog
 import { notifyCsvJobsRefresh } from './csvJobs';
 import { mapTags } from './entities';
 
-export const GLOSSARY_FIELDS = 'owners,tags,reviewers,votes,usageCount,termCount,domains';
+export const GLOSSARY_FIELDS = 'owners,tags,reviewers,votes,usageCount,termCount,domains,entityStatus';
 
 export interface ListGlossariesQuery {
   limit?: number;
@@ -57,6 +57,7 @@ function mapGlossary(raw: Record<string, unknown>): Glossary | null {
     domains: mapEntityRefs(raw.domains),
     version: asNumber(raw.version) || asString(raw.version) || undefined,
     votes: mapVotes(raw.votes),
+    entityStatus: asString(raw.entityStatus) || asString(raw.status) || undefined,
   };
 }
 

@@ -10,6 +10,9 @@ import {Alert, Button, Checkbox, Empty, Form, Input, Select, Spin, Table, Tag, T
 import { AlignRightOutlined, ClockCircleOutlined } from '@ant-design/icons-vue';
 import SmBreadcrumb from '@/components/shared/SmBreadcrumb.vue';
 import EntityHeaderTitle from '@/components/shared/EntityHeaderTitle.vue';
+import EntityStatusBadge from '@/components/shared/EntityStatusBadge.vue';
+import GlossaryIcon from '@/components/shared/GlossaryIcon.vue';
+import DomainMismatchAlert from '@/components/common/DomainMismatchAlert.vue';
 import StatItem from '@/components/shared/StatItem.vue';
 import Voting from '@/components/entity/Voting.vue';
 import SmRichTextEditor from '@/components/shared/SmRichTextEditor.vue';
@@ -178,6 +181,23 @@ const canExportGlossary = computed(
 const canRenameGlossary = computed(
   () => permissionStore.isAdminUser || glossaryPermissions.canEditDisplayName.value,
 );
+
+/** Official Create on glossaryTerm (GlossaryHeader createGlossaryTermPermission). */
+const glossaryTermCreatePermission = ref(false);
+async function loadGlossaryTermCreatePermission(): Promise<void> {
+  try {
+    const ops = await permissionStore.getResourcePermission('glossaryTerm');
+    glossaryTermCreatePermission.value = ops.Create === true;
+  } catch {
+    glossaryTermCreatePermission.value = false;
+  }
+}
+/** Official createButtons gate: permissions.Create || createGlossaryTermPermission. */
+const canAddGlossaryTerm = computed(
+  () => glossaryPermissions.canCreate.value || glossaryTermCreatePermission.value,
+);
+/** Official EntityStatusBadge: selectedData.entityStatus ?? Approved. */
+const glossaryEntityStatus = computed(() => glossary.value?.entityStatus ?? 'Approved');
 const isExporting = ref(false);
 const isRenameOpen = ref(false);
 const isOntologyImportOpen = ref(false);
@@ -828,6 +848,7 @@ watch(
 
 onMounted(() => {
   void ensureSelection();
+  void loadGlossaryTermCreatePermission();
   void loadGovernanceCatalog()
     .then((loaded) => {
       catalog.value = loaded;
@@ -855,14 +876,27 @@ onMounted(() => {
                 { label: entityLabel(glossary) },
               ]"
             />
+            <DomainMismatchAlert
+              v-if="glossary.id"
+              :entity-id="glossary.id"
+              :domains="glossary.domains"
+            />
             <div class="glossary__title-row">
               <EntityHeaderTitle
                 :name="glossary.name"
                 :display-name="glossary.displayName"
                 :deleted="glossary.deleted === true"
-              />
+              >
+                <template #icon>
+                  <GlossaryIcon :size="36" data-testid="glossary-header-icon" />
+                </template>
+                <template #badge>
+                  <EntityStatusBadge :status="glossaryEntityStatus" />
+                </template>
+              </EntityHeaderTitle>
               <div class="glossary__header-actions">
                 <Button
+                  v-if="canAddGlossaryTerm"
                   type="primary"
                   size="small"
                   data-testid="add-new-tag-button-header"

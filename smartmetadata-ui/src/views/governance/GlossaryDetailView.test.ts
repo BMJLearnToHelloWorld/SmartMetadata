@@ -114,6 +114,15 @@ describe('GlossaryDetailView', () => {
             paging: { total: 2 },
           });
         }
+        if (
+          url.includes('/v1/permissions/glossary/name/') ||
+          url.includes('/v1/permissions/glossaryTerm')
+        ) {
+          return jsonResponse({
+            resource: url.includes('glossaryTerm') ? 'glossaryTerm' : 'glossary',
+            permissions: [{ operation: 'Create', access: 'allow' }],
+          });
+        }
         if (url.includes('/api/v1/glossaryTerms')) {
           if (url.includes('directChildrenOf=Business.Customer')) {
             if (url.includes('after=c2')) {
@@ -221,6 +230,48 @@ describe('GlossaryDetailView', () => {
     expect(wrapper.find('[data-testid="version-button"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="up-vote-btn"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="down-vote-btn"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="entity-status-badge"]').text()).toContain('Approved');
+    expect(wrapper.find('[data-testid="glossary-header-icon"]').exists()).toBe(true);
+    wrapper.unmount();
+  });
+
+  it('hides the header Add term button without Create permission', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes('/v1/permissions/')) {
+          return jsonResponse({ resource: 'glossary', permissions: [] });
+        }
+        if (url.includes('/api/v1/glossaries/') && !url.includes('glossaryTerms')) {
+          return jsonResponse({
+            id: 'g1',
+            name: 'Business',
+            displayName: 'Business Glossary',
+            description: 'Core terms',
+            fullyQualifiedName: 'Business',
+            owners: [],
+            reviewers: [],
+            tags: [],
+            domains: [],
+            termCount: 1,
+          });
+        }
+        if (url.includes('/api/v1/glossaries')) {
+          return jsonResponse({
+            data: [{ id: 'g1', name: 'Business', displayName: 'Business Glossary', description: 'Core terms', termCount: 1 }],
+            paging: { total: 1 },
+          });
+        }
+        if (url.includes('/api/v1/glossaryTerms')) {
+          return jsonResponse({ data: [], paging: { total: 0 } });
+        }
+        return new Response('not found', { status: 404 });
+      }),
+    );
+    const { wrapper } = await mountView();
+    expect(wrapper.find('[data-testid="glossary-header"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="add-new-tag-button-header"]').exists()).toBe(false);
     wrapper.unmount();
   });
 

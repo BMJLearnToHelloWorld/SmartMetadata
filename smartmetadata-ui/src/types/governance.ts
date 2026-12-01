@@ -29,6 +29,8 @@ export interface Glossary {
   /** Official Entity.version; used by the glossary header version StatItem. */
   version?: number | string;
   votes?: import('@/types/api').EntityVotes;
+  /** Official entityStatus when the catalog returns it; the header badge defaults to Approved. */
+  entityStatus?: string;
 }
 
 export interface CreateGlossaryRequest {
