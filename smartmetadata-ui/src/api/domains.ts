@@ -22,13 +22,24 @@ function mapStyle(raw: unknown): EntityStyle | undefined {
   if (!rec) {
     return undefined;
   }
+  const coverRaw = rec.coverImage;
+  let coverImage: EntityStyle['coverImage'];
+  if (typeof coverRaw === 'string' && coverRaw.trim()) {
+    coverImage = { url: coverRaw.trim() };
+  } else {
+    const coverRec = asRecord(coverRaw);
+    const url = coverRec ? asString(coverRec.url) : '';
+    if (url) {
+      const position = asString(coverRec?.position) || undefined;
+      coverImage = position ? { url, position } : { url };
+    }
+  }
   const style: EntityStyle = {
     color: asString(rec.color) || undefined,
     iconURL: asString(rec.iconURL) || undefined,
-    coverImage: asString(rec.coverImage) || undefined,
-    coverImagePosition: asString(rec.coverImagePosition) || undefined,
+    coverImage,
   };
-  return style.color || style.iconURL || style.coverImage || style.coverImagePosition ? style : undefined;
+  return style.color || style.iconURL || style.coverImage ? style : undefined;
 }
 
 function mapVotes(raw: unknown): EntityVotes | undefined {

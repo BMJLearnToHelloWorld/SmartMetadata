@@ -205,16 +205,14 @@ export interface Domain {
 }
 
 /**
- * Official UI style (type/basic.json#/definitions/style, cover image
- * excluded: the marketplace create forms do not offer it). Color is a hex
- * code, iconURL an icon URL; both optional.
+ * Official UI style (type/basic.json#/definitions/style). Color is a hex
+ * code, iconURL an icon URL; coverImage is the official {url, position?}
+ * object written by createEntityWithCoverImage.
  */
 export interface EntityStyle {
   color?: string;
   iconURL?: string;
-  /** Official style.coverImage after createEntityWithCoverImage upload. */
-  coverImage?: string;
-  coverImagePosition?: string;
+  coverImage?: { url: string; position?: string };
 }
 
 export interface CreateDomainRequest {
