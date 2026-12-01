@@ -1160,7 +1160,7 @@ onMounted(() => {
       </Spin>
     </section>
 
-    <aside class="glossary__pane glossary__pane--rail" data-testid="glossary-rail">
+    <aside v-if="!embedded" class="glossary__pane glossary__pane--rail" data-testid="glossary-rail">
       <Collapse
         ghost
         :bordered="false"
@@ -1382,16 +1382,40 @@ onMounted(() => {
 <style scoped>
 .glossary {
   display: grid;
-  grid-template-columns: minmax(200px, 240px) minmax(0, 1fr) minmax(220px, 280px);
+  grid-template-columns: minmax(200px, 240px) minmax(0, 1fr);
   gap: 12px;
   align-items: stretch;
-  min-height: calc(100vh - 120px);
+  min-height: 0;
 }
 .glossary--embedded {
-  grid-template-columns: minmax(0, 1fr) minmax(220px, 280px);
+  display: flex;
+  flex-direction: column;
+  grid-template-columns: none;
   min-height: 0;
   height: 100%;
   overflow: hidden;
+}
+.glossary--embedded .glossary__pane--center {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+}
+.glossary--embedded :deep(.ant-tabs),
+.glossary--embedded :deep(.ant-tabs-content),
+.glossary--embedded :deep(.ant-tabs-tabpane-active) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+.glossary--embedded :deep(.ant-tabs-content-holder),
+.glossary--embedded :deep(.ant-tabs-content) {
+  overflow: auto;
+}
+.glossary--embedded :deep(.ant-tabs-tabpane-active) {
+  height: calc(100vh - 176px - var(--sm-header-height, 64px));
 }
 .glossary__pane {
   border: 1px solid var(--sm-border-secondary);
