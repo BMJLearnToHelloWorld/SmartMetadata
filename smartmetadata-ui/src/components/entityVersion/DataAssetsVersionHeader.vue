@@ -243,11 +243,11 @@ const showTierDiff = computed(() => hasTierDisplay(props.tierDisplayName));
   gap: 6px;
 }
 .data-assets-version-header__meta .is-added {
-  color: var(--sm-color-success-text, var(--sm-color-success, #008a00));
+  color: var(--sm-color-success-text);
   text-decoration: none;
 }
 .data-assets-version-header__meta .is-removed {
-  color: var(--sm-color-error-text, var(--sm-color-error, #e20000));
+  color: var(--sm-color-error-text);
   text-decoration: line-through;
   text-decoration-thickness: 1.5px;
 }

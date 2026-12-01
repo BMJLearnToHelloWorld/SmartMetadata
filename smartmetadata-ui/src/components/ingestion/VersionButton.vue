@@ -120,7 +120,7 @@ function onSelect(): void {
   flex-shrink: 0;
   box-sizing: border-box;
   border-radius: 50%;
-  border: 3px solid var(--sm-color-primary-25, #bfd7e6);
+  border: 3px solid var(--sm-color-primary-25);
   background: transparent;
   margin-top: 2px;
 }
@@ -128,12 +128,12 @@ function onSelect(): void {
 .version-button__rounder--major,
 .timeline-rounder.major,
 .timeline-rounder.major.selected {
-  border-color: #f9816c;
+  border-color: var(--sm-version-major);
 }
 
 .version-button--selected .version-button__rounder,
 .timeline-rounder.selected {
-  border: 3px solid var(--sm-color-primary, #005587);
+  border: 3px solid var(--sm-color-primary);
 }
 
 .timeline-rounder.selected::after,
@@ -144,14 +144,14 @@ function onSelect(): void {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  border: 2px solid var(--sm-color-primary, #005587);
-  background-color: var(--sm-color-primary, #005587);
+  border: 2px solid var(--sm-color-primary);
+  background-color: var(--sm-color-primary);
 }
 
 .timeline-rounder.major.selected::after,
 .version-button--selected .version-button__rounder--major::after {
-  border-color: #f9816c;
-  background-color: #f9816c;
+  border-color: var(--sm-version-major);
+  background-color: var(--sm-version-major);
 }
 
 .timeline-line {
@@ -159,7 +159,7 @@ function onSelect(): void {
   width: 2px;
   flex: 1 1 auto;
   min-height: 16px;
-  background-color: var(--sm-color-primary-25, #bfd7e6);
+  background-color: var(--sm-color-primary-25);
 }
 
 .version-button__version {
@@ -170,7 +170,7 @@ function onSelect(): void {
 }
 
 .version-button__version--selected {
-  color: var(--sm-color-primary, #005587);
+  color: var(--sm-color-primary);
 }
 
 .version-button__major {
@@ -178,11 +178,11 @@ function onSelect(): void {
   font-weight: 500;
   padding: 0 4px;
   border-radius: 4px;
-  background-color: var(--sm-version-major-bg, #eeeaf8);
+  background-color: var(--sm-version-major-bg);
 }
 
 .diff-description {
-  color: var(--sm-color-success-text, var(--sm-color-success, #008a00));
+  color: var(--sm-color-success-text);
 }
 
 .version-button__meta {

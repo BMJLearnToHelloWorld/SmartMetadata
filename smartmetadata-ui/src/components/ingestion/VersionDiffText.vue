@@ -58,12 +58,12 @@ const plainText = computed(() =>
 
 <style scoped>
 .version-diff-text__diff-added {
-  color: var(--sm-color-success-text, var(--sm-color-success, #008a00));
+  color: var(--sm-color-success-text);
   text-decoration: none;
 }
 
 .version-diff-text__diff-removed {
-  color: var(--sm-color-error-text, var(--sm-color-error, #e20000));
+  color: var(--sm-color-error-text);
   text-decoration: line-through;
   text-decoration-thickness: 1.5px;
 }

@@ -1235,6 +1235,7 @@ const zhCN = {
     'view-more': '查看更多',
 
     style: '样式',
+    icon: '图标',
     'icon-url': '图标 URL',
     'import-ontology': '导入本体',
     'change-parent-entity': '更改{entity}的父级',

@@ -1236,6 +1236,7 @@ const enUS = {
     'view-more': 'View more',
 
     style: 'Style',
+    icon: 'Icon',
     'icon-url': 'Icon URL',
     'import-ontology': 'Import Ontology',
     'change-parent-entity': 'Change Parent {entity}',

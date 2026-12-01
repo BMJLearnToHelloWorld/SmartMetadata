@@ -264,12 +264,12 @@ function asColumn(record: unknown): VersionColumn {
   background: var(--sm-row-hover-bg);
 }
 .version-table__tag--added {
-  color: var(--sm-color-success-text, var(--sm-color-success, #008a00));
+  color: var(--sm-color-success-text);
   text-decoration: none;
   color: var(--sm-color-success-text);
 }
 .version-table__tag--removed {
-  color: var(--sm-color-error-text, var(--sm-color-error, #e20000));
+  color: var(--sm-color-error-text);
   text-decoration: line-through;
   text-decoration-thickness: 1.5px;
 }

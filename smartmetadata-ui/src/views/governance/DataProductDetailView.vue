@@ -632,7 +632,7 @@ async function onSaveStyle(): Promise<void> {
     styleOpen.value = false;
     await load();
   } catch (error) {
-    message.error(error instanceof Error ? error.message : t('crud.saveFailed'));
+    message.error(error instanceof Error ? error.message : t('server.unexpected-error'));
   }
 }
 
@@ -690,7 +690,7 @@ async function onSubmitOdps(): Promise<void> {
     await load();
     message.success(t('governance.dataProducts.odpsImported'));
   } catch (error) {
-    odpsMessage.value = error instanceof Error ? error.message : t('crud.saveFailed');
+    odpsMessage.value = error instanceof Error ? error.message : t('server.unexpected-error');
   } finally {
     odpsSaving.value = false;
   }

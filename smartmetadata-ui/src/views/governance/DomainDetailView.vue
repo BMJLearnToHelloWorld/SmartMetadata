@@ -716,7 +716,7 @@ async function onSaveStyle(): Promise<void> {
     styleOpen.value = false;
     await load();
   } catch (error) {
-    message.error(error instanceof Error ? error.message : t('crud.saveFailed'));
+    message.error(error instanceof Error ? error.message : t('server.unexpected-error'));
   }
 }
 

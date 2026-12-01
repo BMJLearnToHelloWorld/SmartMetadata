@@ -235,11 +235,11 @@ const entityTitle = computed(
   background: var(--sm-color-bg-muted, rgba(0, 0, 0, 0.06));
 }
 .entity-version-page__tag.is-added {
-  color: var(--sm-color-success-text, var(--sm-color-success, #008a00));
+  color: var(--sm-color-success-text);
   text-decoration: none;
 }
 .entity-version-page__tag.is-removed {
-  color: var(--sm-color-error-text, var(--sm-color-error, #e20000));
+  color: var(--sm-color-error-text);
   text-decoration: line-through;
   text-decoration-thickness: 1.5px;
 }

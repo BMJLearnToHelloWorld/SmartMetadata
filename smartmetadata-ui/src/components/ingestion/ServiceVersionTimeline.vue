@@ -136,7 +136,7 @@ function isSelected(version: number | string | undefined): boolean {
   display: flex;
   flex-direction: column;
   width: 330px;
-  background: var(--sm-bg-container, var(--sm-color-bg-surface, #fff));
+  background: var(--sm-bg-container);
   border-left: 1px solid var(--sm-border-secondary, rgba(0, 0, 0, 0.08));
 }
 
@@ -152,7 +152,7 @@ function isSelected(version: number | string | undefined): boolean {
 
 .service-version-timeline__title {
   font-weight: 500;
-  color: var(--sm-color-primary, #005587);
+  color: var(--sm-color-primary);
 }
 
 .versions-list-body,
