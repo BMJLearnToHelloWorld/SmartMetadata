@@ -39,10 +39,12 @@
  *  GovernanceVersionView: governance-domain-version,
  *  quality-test-case-version, quality-test-case-version-tab.
  */
-export type GovernanceVersionKind = 'domain' | 'glossary' | 'term' | 'classification' | 'tag' | 'testCase';
+import { getDataProductDetailsPath, getDataProductVersionPath, getDomainDetailsPath, getDomainVersionPath as officialDomainVersionPath } from "@/catalog/marketplacePaths";
 
-export function getDomainVersionPath(id: string, version: string): string {
-  return `/governance/domains/${encodeURIComponent(id)}/versions/${encodeURIComponent(version)}`;
+export type GovernanceVersionKind = 'domain' | 'dataProduct' | 'glossary' | 'term' | 'classification' | 'tag' | 'testCase';
+
+export function getDomainVersionPath(fqn: string, version: string): string {
+  return officialDomainVersionPath(fqn, version);
 }
 
 export function getGlossaryVersionPath(id: string, version: string): string {
@@ -77,6 +79,8 @@ export function getGovernanceVersionPath(kind: GovernanceVersionKind, id: string
   switch (kind) {
     case 'domain':
       return getDomainVersionPath(id, version);
+    case 'dataProduct':
+      return getDataProductVersionPath(id, version, tab);
     case 'glossary':
       return getGlossaryVersionPath(id, version);
     case 'term':
@@ -93,7 +97,7 @@ export function getGovernanceVersionPath(kind: GovernanceVersionKind, id: string
 export function getGovernanceDetailPath(kind: GovernanceVersionKind, id: string): string {
   switch (kind) {
     case 'domain':
-      return `/governance/domains/${encodeURIComponent(id)}`;
+      return `/domain/${encodeURIComponent(id)}`;
     case 'glossary':
       return `/governance/glossaries/${encodeURIComponent(id)}`;
     case 'term':
