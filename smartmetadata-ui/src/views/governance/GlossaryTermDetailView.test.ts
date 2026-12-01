@@ -211,7 +211,7 @@ describe('GlossaryTermDetailView tabs + widget grid (B-7)', () => {
     expect(wrapper.find('[data-testid="term-status"]').text()).toContain('Approved');
     expect(wrapper.find('[data-testid="term-children-table"]').text()).toContain('ARR');
     expect(wrapper.find('[data-testid="term-assets-tab"]').text()).toContain('orders');
-    expect(wrapper.find('[data-testid="term-versions"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="version-button"]').exists()).toBe(true);
     const manage = wrapper.find('[data-testid="manage-button"]');
     expect(manage.exists()).toBe(true);
     await manage.trigger('click');

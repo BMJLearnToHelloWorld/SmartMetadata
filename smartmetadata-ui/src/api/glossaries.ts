@@ -16,11 +16,24 @@ import type { OntologyImportFormat, OntologyImportResult } from '@/utils/ontolog
 import { notifyCsvJobsRefresh } from './csvJobs';
 import { mapTags } from './entities';
 
-export const GLOSSARY_FIELDS = 'owners,tags,reviewers,usageCount,termCount,domains';
+export const GLOSSARY_FIELDS = 'owners,tags,reviewers,votes,usageCount,termCount,domains';
 
 export interface ListGlossariesQuery {
   limit?: number;
   after?: string;
+}
+
+function mapVotes(value: unknown): import('@/types/api').EntityVotes | undefined {
+  const rec = asRecord(value);
+  if (!rec) {
+    return undefined;
+  }
+  return {
+    upVotes: asNumber(rec.upVotes),
+    downVotes: asNumber(rec.downVotes),
+    upVoters: mapEntityRefs(rec.upVoters),
+    downVoters: mapEntityRefs(rec.downVoters),
+  };
 }
 
 function mapGlossary(raw: Record<string, unknown>): Glossary | null {
@@ -42,6 +55,8 @@ function mapGlossary(raw: Record<string, unknown>): Glossary | null {
     reviewers: mapEntityRefs(raw.reviewers),
     tags: mapTags(raw.tags),
     domains: mapEntityRefs(raw.domains),
+    version: asNumber(raw.version) || asString(raw.version) || undefined,
+    votes: mapVotes(raw.votes),
   };
 }
 

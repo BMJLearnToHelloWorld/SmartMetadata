@@ -8,7 +8,14 @@ import { useI18n } from 'vue-i18n';
 import { GLOSSARY_TERM_TAB_ALIASES, GlossaryTermTabs } from '@/composables/glossaryTabs';
 import { useOfficialGlossaryTab } from '@/composables/useOfficialGlossaryTab';
 import { useRouter } from 'vue-router';
-import { Button, Form, Input, Select, Tag, message } from 'ant-design-vue';
+import { Button, Dropdown, Form, Input, Menu, Select, Tag, Tooltip, message } from 'ant-design-vue';
+import { AlignRightOutlined, ClockCircleOutlined } from '@ant-design/icons-vue';
+import StatItem from '@/components/shared/StatItem.vue';
+import Voting from '@/components/entity/Voting.vue';
+import { useAuthStore } from '@/stores/auth';
+import { voteAsset, type VoteType } from '@/api/votes';
+import { checkIfExpandViewSupported } from '@/composables/checkIfExpandViewSupported';
+
 import SmRichTextEditor from '@/components/shared/SmRichTextEditor.vue';
 import EntityDescriptionCell from '@/components/shared/EntityDescriptionCell.vue';
 import WidgetCertificationTagCell from '@/components/shared/widgets/WidgetCertificationTagCell.vue';
@@ -93,6 +100,28 @@ const term = ref<GlossaryTerm | null>(null);
 const siblings = ref<GlossaryTerm[]>([]);
 const relationTypes = ref<RelationshipType[]>([]);
 const { activeTab } = useOfficialGlossaryTab(GlossaryTermTabs.OVERVIEW, GLOSSARY_TERM_TAB_ALIASES);
+
+const isTabExpanded = ref(false);
+function toggleTabExpanded(): void {
+  isTabExpanded.value = !isTabExpanded.value;
+}
+const isExpandViewSupported = computed(() =>
+  checkIfExpandViewSupported('GlossaryTerm', activeTab.value, tabs.value[0]?.key),
+);
+const currentUserId = computed(() => useAuthStore().user?.id);
+
+async function onUpdateVote(updatedVoteType: VoteType): Promise<void> {
+  if (!term.value) {
+    return;
+  }
+  try {
+    await voteAsset('glossaryTerm', term.value.id, updatedVoteType);
+    term.value = await getGlossaryTerm(term.value.id);
+  } catch (error) {
+    message.error(error instanceof Error ? error.message : t('crud.loadFailed'));
+  }
+}
+
 const activity = ref<ActivityEvent[]>([]);
 const conversations = ref<Conversation[]>([]);
 const collaborationError = ref('');
@@ -252,6 +281,16 @@ async function fetchAssetCount(): Promise<void> {
 
 function handleAssetClick(hit: SearchHit | undefined): void {
   previewAsset.value = hit;
+}
+
+function onTermAddMenu(info: { key: string | number }): void {
+  if (info.key === 'assets') {
+    handleAddAsset();
+    return;
+  }
+  if (info.key === 'term') {
+    activeTab.value = GlossaryTermTabs.GLOSSARY_TERMS;
+  }
 }
 
 function handleAddAsset(): void {
@@ -841,35 +880,69 @@ const manageMenuItems = computed<GovernanceManageMenuItem[]>(() => {
       </Tag>
     </template>
     <template #actions>
-      <!-- Stable keys: the back button appears only after load, and
-           without keys the insertion reuses the sibling button
-           instances positionally, leaving stale data-testid
-           attributes on the wrong buttons. -->
-      <Button
-        key="term-back"
-        v-if="term?.glossary?.id"
-        @click="router.push({ name: 'governance-glossary', params: { id: term.glossary.id } })"
+      <Dropdown
+        v-if="term && term.status === 'Approved' && (assetPermissions.Create || termPermissions.canCreate.value)"
+        key="term-add-menu"
+        :trigger="['click']"
       >
-        {{ t('terms.back') }}
-      </Button>
-      <Button key="term-versions" data-testid="term-versions" :disabled="!term" @click="onOpenVersions">{{ t('governance.versions.openVersions') }}</Button>
-      <Button
-        key="term-add-assets"
-        v-if="term && assetPermissions.Create && !assetsAddDisabledMessage"
-        type="primary"
-        data-testid="term-add-assets"
-        @click="handleAddAsset"
-      >
-        {{ t('label.add-entity', { entity: t('label.asset-plural') }) }}
-      </Button>
+        <Button
+          type="primary"
+          size="small"
+          data-testid="glossary-term-add-button-menu"
+        >
+          {{ t('label.add') }}
+        </Button>
+        <template #overlay>
+          <Menu data-testid="glossary-term-add-menu" @click="onTermAddMenu">
+            <Menu.Item v-if="termPermissions.canCreate.value" key="term">
+              {{ t('label.glossary-term') }}
+            </Menu.Item>
+            <Menu.Item v-if="assetPermissions.Create && !assetsAddDisabledMessage" key="assets">
+              {{ t('label.asset-plural') }}
+            </Menu.Item>
+          </Menu>
+        </template>
+      </Dropdown>
+      <Voting
+        v-if="term"
+        key="term-voting"
+        :votes="term.votes"
+        :current-user-id="currentUserId"
+        @update-vote="onUpdateVote"
+      />
+      <StatItem
+        key="term-versions"
+        :icon="ClockCircleOutlined"
+        :count="term?.version ?? 0"
+        :tooltip="t('label.version-plural-history')"
+        test-id="version-button"
+        :disabled="!term"
+        @click="onOpenVersions"
+      />
       <GovernanceManageMenu
         key="term-manage"
         :items="manageMenuItems"
         :entity-label="t('label.glossary-term')"
       />
     </template>
+    <template #tab-bar-extra>
+      <Tooltip
+        v-if="isExpandViewSupported"
+        :title="isTabExpanded ? t('label.collapse') : t('label.expand')"
+      >
+        <Button
+          type="text"
+          size="small"
+          data-testid="expand-tab-button"
+          :aria-label="isTabExpanded ? t('label.collapse') : t('label.expand')"
+          @click="toggleTabExpanded"
+        >
+          <AlignRightOutlined :class="{ 'term__expand-icon--expanded': isTabExpanded }" />
+        </Button>
+      </Tooltip>
+    </template>
     <template #overview>
-      <GenericTab v-if="widgetLayoutFor('overview') !== null" :layout="widgetLayoutFor('overview') ?? []" page-type="GlossaryTerm">
+      <GenericTab v-if="widgetLayoutFor('overview') !== null" :layout="widgetLayoutFor('overview') ?? []" page-type="GlossaryTerm" :is-tab-expanded="isTabExpanded">
         <template #widget="{ contentKey, widget }">
           <div v-if="contentKey === DetailWidgetKeys.DESCRIPTION && term" data-testid="widget-description">
             <EntityDescriptionCell
