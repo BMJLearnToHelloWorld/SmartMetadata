@@ -6,9 +6,8 @@
 import { computed, h, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
-import {Button, Form, Input, Select, Segmented, Typography, message} from 'ant-design-vue';
+import {Button, Drawer, Form, Input, Select, Segmented, Typography, message} from 'ant-design-vue';
 import { AppstoreOutlined, ApartmentOutlined, TableOutlined } from '@ant-design/icons-vue';
-import FormModal from '@/components/shared/FormModal.vue';
 import { createDomain, deleteDomain, listDomains, searchDomains } from '@/api/domains';
 import { usePersonaViewMode } from '@/composables/usePersonaViewMode';
 import EntityCardGrid, { type EntityCardItem } from '@/features/crud/EntityCardGrid.vue';
@@ -16,7 +15,6 @@ import { confirmDelete } from '@/features/crud/confirmDelete';
 import EntityListShell from '@/features/crud/EntityListShell.vue';
 import { requiredField } from '@/features/crud/formRules';
 import {
-  DEFAULT_PAGE_SIZE,
   canGoNext,
   canGoPrev,
   createCursorPager,
@@ -25,6 +23,8 @@ import {
   goPrev,
   type CursorPager,
 } from '@/features/crud/paging';
+import { TABLE_CARD_PAGE_SIZE } from '@/catalog/marketplaceTabs';
+import { loadGovernanceCatalog, type GovernanceCatalog } from '@/governance/catalogOptions';
 import type { EntityListColumn } from '@/features/crud/types';
 import { usePermissionStore } from '@/stores/permissions';
 import { DOMAIN_TYPES, type Domain } from '@/types/governance';
@@ -48,18 +48,25 @@ const form = reactive({
   description: '',
   domainType: 'Source-aligned',
   parent: undefined as string | undefined,
+  iconURL: '',
+  color: '',
+  coverImage: '',
+  ownerIds: [] as string[],
+  experts: [] as string[],
 });
+const catalog = ref<GovernanceCatalog | null>(null);
 
 const columns = computed<EntityListColumn[]>(() => [
   { title: t('crud.name'), dataIndex: 'name', key: 'name' },
-  { title: t('crud.type'), dataIndex: 'domainType', key: 'domainType', width: 180 },
-  { title: t('crud.description'), dataIndex: 'description', key: 'description' },
-  { title: t('crud.parent'), key: 'parent' },
+  { title: t('crud.owners'), key: 'owners' },
+  { title: t('crud.glossaryTerms'), key: 'glossaryTerms' },
+  { title: t('governance.domains.type'), dataIndex: 'domainType', key: 'domainType', width: 180 },
+  { title: t('crud.tags'), key: 'tags' },
 ]);
 
 const hasNext = computed(() =>
   isSearching.value
-    ? total.value !== undefined && searchOffset.value + DEFAULT_PAGE_SIZE < total.value
+    ? total.value !== undefined && searchOffset.value + TABLE_CARD_PAGE_SIZE < total.value
     : canGoNext(pageAfter.value),
 );
 const hasPrev = computed(() => (isSearching.value ? searchOffset.value > 0 : canGoPrev(cursor.value)));
@@ -158,7 +165,7 @@ async function load(): Promise<void> {
       const page = await searchDomains(
         debouncedSearch.value,
         searchOffset.value,
-        DEFAULT_PAGE_SIZE,
+        TABLE_CARD_PAGE_SIZE,
       );
       if (generation !== loadGeneration) {
         return;
@@ -167,7 +174,7 @@ async function load(): Promise<void> {
       total.value = page.total;
       pageAfter.value = undefined;
     } else {
-      const page = await listDomains({ limit: DEFAULT_PAGE_SIZE, after: cursor.value.after });
+      const page = await listDomains({ limit: TABLE_CARD_PAGE_SIZE, after: cursor.value.after });
       if (generation !== loadGeneration) {
         return;
       }
@@ -223,7 +230,7 @@ function onSearchEnter(): void {
 
 function onNext(): void {
   if (isSearching.value) {
-    searchOffset.value += DEFAULT_PAGE_SIZE;
+    searchOffset.value += TABLE_CARD_PAGE_SIZE;
   } else if (pageAfter.value) {
     cursor.value = goNext(cursor.value, pageAfter.value);
   }
@@ -232,7 +239,7 @@ function onNext(): void {
 
 function onPrev(): void {
   if (isSearching.value) {
-    searchOffset.value = Math.max(0, searchOffset.value - DEFAULT_PAGE_SIZE);
+    searchOffset.value = Math.max(0, searchOffset.value - TABLE_CARD_PAGE_SIZE);
   } else {
     cursor.value = goPrev(cursor.value);
   }
@@ -248,6 +255,13 @@ async function onCreate(): Promise<void> {
       domainType: form.domainType,
       displayName: form.displayName.trim() || undefined,
       parent: form.parent,
+      style: {
+        iconURL: form.iconURL.trim() || undefined,
+        color: form.color.trim() || undefined,
+        coverImage: form.coverImage.trim() || undefined,
+      },
+      owners: (catalog.value?.owners ?? []).filter((owner) => form.ownerIds.includes(owner.id)),
+      experts: form.experts,
     });
     createOpen.value = false;
     message.success(t('governance.domains.created', { name: created.name }));
@@ -348,6 +362,7 @@ onBeforeUnmount(() => {
 onMounted(() => {
   void checkPermission();
   void load();
+  void loadGovernanceCatalog().then((loaded) => { catalog.value = loaded; }).catch(() => undefined);
 });
 </script>
 
@@ -436,32 +451,41 @@ onMounted(() => {
           {{ entityLabel(record as Domain) }}
         </a>
       </template>
-      <template v-else-if="column.key === 'parent'">
-        {{ (record as Domain).parent?.name || '—' }}
+      <template v-else-if="column.key === 'owners'">
+        {{ ((record as Domain).owners ?? []).map((o) => o.displayName || o.name).join(', ') || '—' }}
+      </template>
+      <template v-else-if="column.key === 'glossaryTerms'">
+        {{ ((record as Domain).tags ?? []).filter((tag) => tag.source === 'Glossary').map((tag) => tag.name || tag.tagFQN).join(', ') || '—' }}
+      </template>
+      <template v-else-if="column.key === 'tags'">
+        {{ ((record as Domain).tags ?? []).filter((tag) => tag.source !== 'Glossary').map((tag) => tag.name || tag.tagFQN).join(', ') || '—' }}
       </template>
     </template>
   </EntityListShell>
-  <FormModal
+  <Drawer
     :open="createOpen"
     :title="t('governance.domains.createTitle')"
-    :ok-text="t('crud.create')"
-    :cancel-text="t('crud.cancel')"
-    :confirm-loading="creating"
-    @ok="onCreate" @cancel="createOpen = false">
+    :width="670"
+    data-testid="domain-create-drawer"
+    @close="createOpen = false"
+  >
     <Form layout="vertical">
       <Form.Item :label="t('crud.name')" :rules="requiredField(t, t('crud.name'))">
         <Input v-model:value="form.name" data-testid="create-domain-name" />
       </Form.Item>
-      <Form.Item :label="t('crud.description')" required>
-        <Input.TextArea v-model:value="form.description" :rows="3" />
+      <Form.Item :label="t('crud.displayName')" :extra="t('crud.displayNameHelp')">
+        <Input v-model:value="form.displayName" />
+      </Form.Item>
+      <Form.Item :label="t('label.icon-url')">
+        <Input v-model:value="form.iconURL" data-testid="create-domain-icon" />
+      </Form.Item>
+      <Form.Item :label="t('marketplace.color')">
+        <Input v-model:value="form.color" data-testid="create-domain-color" />
       </Form.Item>
       <Form.Item :label="t('governance.domains.type')" required>
         <Select v-model:value="form.domainType">
           <Select.Option v-for="type in DOMAIN_TYPES" :key="type" :value="type">{{ type }}</Select.Option>
         </Select>
-      </Form.Item>
-      <Form.Item :label="t('crud.displayName')" :extra="t('crud.displayNameHelp')">
-        <Input v-model:value="form.displayName" />
       </Form.Item>
       <Form.Item :label="t('governance.domains.parentDomain')" :extra="t('governance.domains.parentDomainHelp')">
         <Select v-model:value="form.parent" allow-clear>
@@ -474,8 +498,28 @@ onMounted(() => {
           </Select.Option>
         </Select>
       </Form.Item>
+      <Form.Item :label="t('crud.owners')">
+        <Select v-model:value="form.ownerIds" mode="multiple" allow-clear data-testid="create-domain-owners">
+          <Select.Option v-for="owner in catalog?.owners ?? []" :key="owner.id" :value="owner.id">
+            {{ owner.displayName || owner.name }}
+          </Select.Option>
+        </Select>
+      </Form.Item>
+      <Form.Item :label="t('marketplace.experts')">
+        <Select v-model:value="form.experts" mode="tags" allow-clear data-testid="create-domain-experts" />
+      </Form.Item>
+      <Form.Item :label="t('crud.description')" required>
+        <Input.TextArea v-model:value="form.description" :rows="3" />
+      </Form.Item>
+      <Form.Item :label="t('governance.dataProducts.coverImage')">
+        <Input v-model:value="form.coverImage" data-testid="create-domain-cover-image" />
+      </Form.Item>
     </Form>
-  </FormModal>
+    <template #footer>
+      <Button @click="createOpen = false">{{ t('crud.cancel') }}</Button>
+      <Button type="primary" :loading="creating" data-testid="create-domain-submit" @click="onCreate">{{ t('crud.create') }}</Button>
+    </template>
+  </Drawer>
 </template>
 
 <style scoped>

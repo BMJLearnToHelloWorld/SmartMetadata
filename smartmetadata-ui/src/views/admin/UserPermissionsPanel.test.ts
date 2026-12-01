@@ -238,7 +238,7 @@ function mountPanel(props: { username: string; isLoggedInUser: boolean }) {
         component: { template: '<div>asset</div>' },
       },
       {
-        path: '/governance/domains/:fqn',
+        path: '/domain/:fqn',
         name: 'governance-domain',
         component: { template: '<div>domain</div>' },
       },

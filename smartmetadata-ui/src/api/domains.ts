@@ -9,16 +9,45 @@
  */
 import { asBoolean, asNumber, asRecord, asString, mapEntityRefs, parsePaged } from '@/api/json';
 import type { Paged } from '@/types/admin';
-import type { EntityRef, SearchHit } from '@/types/api';
-import type { CreateDomainRequest, Domain } from '@/types/governance';
+import type { EntityRef, EntityVotes, SearchHit } from '@/types/api';
+import type { CreateDomainRequest, Domain, EntityStyle } from '@/types/governance';
 import { apiRequest } from './client';
 import { searchAssets } from './search';
 import { addBulkAssets, removeBulkAssets, type BulkAssetResult } from './bulkAssets';
 import { mapCertification, mapTags } from './entities';
 
+
+function mapStyle(raw: unknown): EntityStyle | undefined {
+  const rec = asRecord(raw);
+  if (!rec) {
+    return undefined;
+  }
+  const style: EntityStyle = {
+    color: asString(rec.color) || undefined,
+    iconURL: asString(rec.iconURL) || undefined,
+    coverImage: asString(rec.coverImage) || undefined,
+    coverImagePosition: asString(rec.coverImagePosition) || undefined,
+  };
+  return style.color || style.iconURL || style.coverImage || style.coverImagePosition ? style : undefined;
+}
+
+function mapVotes(raw: unknown): EntityVotes | undefined {
+  const rec = asRecord(raw);
+  if (!rec) {
+    return undefined;
+  }
+  return {
+    upVotes: asNumber(rec.upVotes) || 0,
+    downVotes: asNumber(rec.downVotes) || 0,
+    upVoters: mapEntityRefs(rec.upVoters),
+    downVoters: mapEntityRefs(rec.downVoters),
+  };
+}
+
+
 export type { BulkAssetResult };
 
-export const DOMAIN_FIELDS = 'tags,children,childrenCount,owners,experts,extension,certification';
+export const DOMAIN_FIELDS = 'tags,children,childrenCount,owners,experts,extension,certification,followers,votes,style,version';
 
 export interface ListDomainsQuery {
   limit?: number;
@@ -57,6 +86,10 @@ function mapDomain(raw: Record<string, unknown>): Domain | null {
     // Sub-domains are shown on the detail page, not as nested list rows.
     children: children.length ? children : undefined,
     childrenCount: asNumber(raw.childrenCount) || undefined,
+    style: mapStyle(raw.style),
+    version: raw.version as number | string | undefined,
+    followers: mapEntityRefs(raw.followers),
+    votes: mapVotes(raw.votes),
   };
 }
 
@@ -262,4 +295,28 @@ export async function getAllDomainsWithAssetsCount(): Promise<Record<string, num
     }
   }
   return out;
+}
+
+/** Official domainAPI.addFollower: PUT /v1/domains/{id}/followers (body: userId). */
+export function addDomainFollower(id: string, userId: string): Promise<unknown> {
+  return apiRequest(`/v1/domains/${encodeURIComponent(id)}/followers`, {
+    method: 'PUT',
+    json: userId,
+  });
+}
+
+/** Official domainAPI.removeFollower: DELETE /v1/domains/{id}/followers/{userId}. */
+export function removeDomainFollower(id: string, userId: string): Promise<unknown> {
+  return apiRequest(
+    `/v1/domains/${encodeURIComponent(id)}/followers/${encodeURIComponent(userId)}`,
+    { method: 'DELETE' },
+  );
+}
+
+/** Official domainAPI.updateDomainVotes: PUT /v1/domains/{id}/vote. */
+export function updateDomainVotes(id: string, updatedVoteType: 'votedUp' | 'votedDown' | 'unVoted'): Promise<unknown> {
+  return apiRequest(`/v1/domains/${encodeURIComponent(id)}/vote`, {
+    method: 'PUT',
+    json: { updatedVoteType },
+  });
 }

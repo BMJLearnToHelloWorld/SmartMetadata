@@ -66,9 +66,9 @@ function createRouterForList() {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
-      { path: '/governance/data-products', name: 'governance-data-products', component: DataProductsListView },
+      { path: '/dataProduct', name: 'governance-data-products', component: DataProductsListView },
       {
-        path: '/governance/data-products/:id',
+        path: '/dataProduct/:fqn',
         name: 'governance-data-product',
         component: { template: '<div>dp</div>' },
       },
@@ -81,7 +81,7 @@ async function mountList() {
   const pinia = createPinia();
   setActivePinia(pinia);
   const router = createRouterForList();
-  await router.push('/governance/data-products');
+  await router.push('/dataProduct');
   await router.isReady();
   const wrapper = mount(DataProductsListView, {
     global: { plugins: [pinia, router, Antd, createTestI18n()] },
@@ -146,15 +146,15 @@ describe('DataProductsListView', () => {
     const router = createRouter({
       history: createMemoryHistory(),
       routes: [
-        { path: '/governance/data-products', name: 'governance-data-products', component: DataProductsListView },
+        { path: '/dataProduct', name: 'governance-data-products', component: DataProductsListView },
         {
-          path: '/governance/data-products/:id',
+          path: '/dataProduct/:fqn',
           name: 'governance-data-product',
           component: { template: '<div>dp</div>' },
         },
       ],
     });
-    await router.push('/governance/data-products');
+    await router.push('/dataProduct');
     await router.isReady();
     const wrapper = mount(DataProductsListView, {
       global: { plugins: [pinia, router, Antd, createTestI18n()] },
@@ -202,15 +202,15 @@ describe('DataProductsListView', () => {
       const router = createRouter({
         history: createMemoryHistory(),
         routes: [
-          { path: '/governance/data-products', name: 'governance-data-products', component: DataProductsListView },
+          { path: '/dataProduct', name: 'governance-data-products', component: DataProductsListView },
           {
-            path: '/governance/data-products/:id',
+            path: '/dataProduct/:fqn',
             name: 'governance-data-product',
             component: { template: '<div>dp</div>' },
           },
         ],
       });
-      await router.push('/governance/data-products');
+      await router.push('/dataProduct');
       await router.isReady();
       const wrapper = mount(DataProductsListView, {
         global: { plugins: [pinia, router, Antd, createTestI18n()] },
@@ -238,15 +238,15 @@ describe('DataProductsListView', () => {
       const router = createRouter({
         history: createMemoryHistory(),
         routes: [
-          { path: '/governance/data-products', name: 'governance-data-products', component: DataProductsListView },
+          { path: '/dataProduct', name: 'governance-data-products', component: DataProductsListView },
           {
-            path: '/governance/data-products/:id',
+            path: '/dataProduct/:fqn',
             name: 'governance-data-product',
             component: { template: '<div>dp</div>' },
           },
         ],
       });
-      await router.push('/governance/data-products');
+      await router.push('/dataProduct');
       await router.isReady();
       const wrapper = mount(DataProductsListView, {
         // attachTo: jsdom label activation (the Segmented's radio
@@ -277,7 +277,7 @@ describe('DataProductsListView', () => {
       await wrapper.find('[data-testid="data-products-cards-open-dp1"]').trigger('click');
       await flushPromises();
       expect(router.currentRoute.value.name).toBe('governance-data-product');
-      expect(router.currentRoute.value.params).toMatchObject({ id: 'dp1' });
+      expect(router.currentRoute.value.params).toMatchObject({ fqn: 'customer-360' });
       wrapper.unmount();
     });
 

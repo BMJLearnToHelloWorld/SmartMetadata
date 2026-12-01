@@ -198,6 +198,10 @@ export interface Domain {
       truthy empty array would draw a dead expand icon on every row. */
   children?: EntityRef[];
   childrenCount?: number;
+  style?: EntityStyle;
+  version?: number | string;
+  followers?: EntityRef[];
+  votes?: import('@/types/api').EntityVotes;
 }
 
 /**
@@ -208,6 +212,9 @@ export interface Domain {
 export interface EntityStyle {
   color?: string;
   iconURL?: string;
+  /** Official style.coverImage after createEntityWithCoverImage upload. */
+  coverImage?: string;
+  coverImagePosition?: string;
 }
 
 export interface CreateDomainRequest {
@@ -248,6 +255,14 @@ export interface DataProduct {
   certification?: { tagLabel?: TagRef };
   /** Custom-property values, keyed by property name. */
   extension?: Record<string, unknown>;
+  style?: EntityStyle;
+  version?: number | string;
+  followers?: EntityRef[];
+  votes?: import('@/types/api').EntityVotes;
+  /** Official data product type / visibility / portfolio priority. */
+  dataProductType?: string;
+  visibility?: string;
+  portfolioPriority?: string;
 }
 
 export interface CreateDataProductRequest {
@@ -260,6 +275,9 @@ export interface CreateDataProductRequest {
   /** Official createDataProduct experts: user/login names, not references. */
   experts?: string[];
   style?: EntityStyle;
+  dataProductType?: string;
+  visibility?: string;
+  portfolioPriority?: string;
 }
 
 export interface AssetTagOption {

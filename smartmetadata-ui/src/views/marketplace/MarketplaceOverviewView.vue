@@ -233,6 +233,37 @@ function scheduleSearch(): void {
   }, 400);
 }
 
+
+const RECENT_SEARCHES_KEY = 'recent-marketplace-searches';
+const recentSearches = ref<string[]>([]);
+
+function loadRecentSearches(): void {
+  try {
+    const raw = window.localStorage.getItem(RECENT_SEARCHES_KEY);
+    const parsed = raw ? JSON.parse(raw) as unknown : [];
+    recentSearches.value = Array.isArray(parsed)
+      ? parsed.filter((item): item is string => typeof item === 'string' && item.trim().length > 0).slice(0, 5)
+      : [];
+  } catch {
+    recentSearches.value = [];
+  }
+}
+
+function rememberSearch(query: string): void {
+  const next = [query, ...recentSearches.value.filter((item) => item !== query)].slice(0, 5);
+  recentSearches.value = next;
+  try {
+    window.localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(next));
+  } catch {
+    /* ignore quota / private mode */
+  }
+}
+
+function applyRecentSearch(query: string): void {
+  searchText.value = query;
+  void runSearch();
+}
+
 async function runSearch(): Promise<void> {
   const query = searchText.value.trim();
   if (!query) {
@@ -240,6 +271,7 @@ async function runSearch(): Promise<void> {
     searchDomainResults.value = [];
     return;
   }
+  rememberSearch(query);
   searching.value = true;
   try {
     if (nlqActive.value) {
@@ -292,7 +324,7 @@ async function openAnnouncement(item: Announcement): Promise<void> {
     } else {
       const product = await getDataProductByName(target.fullyQualifiedName);
       if (product.id) {
-        await router.push({ name: 'governance-data-product', params: { id: product.id } });
+        await router.push({ name: 'governance-data-product', params: { fqn: product.fullyQualifiedName || product.name || product.id } });
       }
     }
   } catch {
@@ -307,7 +339,7 @@ function openHit(hit: SearchHit): void {
   if (hit.entityType === 'domain') {
     void router.push({ name: 'governance-domain', params: { fqn: hit.fullyQualifiedName } });
   } else {
-    void router.push({ name: 'governance-data-product', params: { id: hit.id } });
+    void router.push({ name: 'governance-data-product', params: { fqn: hit.fullyQualifiedName || hit.name || hit.id } });
   }
 }
 
@@ -381,6 +413,7 @@ async function onCreateDomain(): Promise<void> {
 }
 
 onMounted(() => {
+  loadRecentSearches();
   void loadWidgets();
   // The persona document drives widgetColumn above; loading it here (and
   // skipping when the switcher already loaded it) is what makes a
@@ -431,6 +464,18 @@ onUnmounted(() => {
         <Switch v-model:checked="nlqActive" data-testid="marketplace-nlq-toggle" @change="onNlqToggle" />
         <Typography.Text type="secondary">{{ t('marketplace.nlq') }}</Typography.Text>
       </Space>
+      <div v-if="!hasSearchResults && recentSearches.length > 0" data-testid="marketplace-recent-searches" style="margin-top: 8px">
+        <Typography.Text type="secondary">{{ t('marketplace.recentSearches') }}</Typography.Text>
+        <Button
+          v-for="item in recentSearches"
+          :key="item"
+          type="link"
+          :data-testid="`marketplace-recent-search-${item}`"
+          @click="applyRecentSearch(item)"
+        >
+          {{ item }}
+        </Button>
+      </div>
       <div
         v-if="hasSearchResults"
         data-testid="marketplace-search-results"

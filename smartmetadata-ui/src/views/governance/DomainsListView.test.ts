@@ -125,11 +125,11 @@ describe('DomainsListView', () => {
     const router = createRouter({
       history: createMemoryHistory(),
       routes: [
-        { path: '/governance/domains', name: 'governance-domains', component: DomainsListView },
-        { path: '/governance/domains/:fqn', name: 'governance-domain', component: { template: '<div>d</div>' } },
+        { path: '/domain', name: 'governance-domains', component: DomainsListView },
+        { path: '/domain/:fqn', name: 'governance-domain', component: { template: '<div>d</div>' } },
       ],
     });
-    await router.push('/governance/domains');
+    await router.push('/domain');
     await router.isReady();
     const wrapper = mount(DomainsListView, {
       global: { plugins: [pinia, router, Antd, createTestI18n()] },
@@ -168,9 +168,9 @@ describe('DomainsListView', () => {
     setActivePinia(pinia);
     const router = createRouter({
       history: createMemoryHistory(),
-      routes: [{ path: '/governance/domains', name: 'governance-domains', component: DomainsListView }],
+      routes: [{ path: '/domain', name: 'governance-domains', component: DomainsListView }],
     });
-    await router.push('/governance/domains');
+    await router.push('/domain');
     await router.isReady();
     const wrapper = mount(DomainsListView, {
       global: { plugins: [pinia, router, Antd, createTestI18n()] },
@@ -217,11 +217,11 @@ describe('DomainsListView', () => {
       const router = createRouter({
         history: createMemoryHistory(),
         routes: [
-          { path: '/governance/domains', name: 'governance-domains', component: DomainsListView },
-          { path: '/governance/domains/:fqn', name: 'governance-domain', component: { template: '<div>d</div>' } },
+          { path: '/domain', name: 'governance-domains', component: DomainsListView },
+          { path: '/domain/:fqn', name: 'governance-domain', component: { template: '<div>d</div>' } },
         ],
       });
-      await router.push('/governance/domains');
+      await router.push('/domain');
       await router.isReady();
       const wrapper = mount(DomainsListView, {
         global: { plugins: [pinia, router, Antd, createTestI18n()] },
@@ -248,11 +248,11 @@ describe('DomainsListView', () => {
     const router = createRouter({
       history: createMemoryHistory(),
       routes: [
-        { path: '/governance/domains', name: 'governance-domains', component: DomainsListView },
-        { path: '/governance/domains/:fqn', name: 'governance-domain', component: { template: '<div>d</div>' } },
+        { path: '/domain', name: 'governance-domains', component: DomainsListView },
+        { path: '/domain/:fqn', name: 'governance-domain', component: { template: '<div>d</div>' } },
       ],
     });
-    await router.push('/governance/domains');
+    await router.push('/domain');
     await router.isReady();
     const wrapper = mount(DomainsListView, {
       // attachTo: jsdom label activation (the Segmented's radio

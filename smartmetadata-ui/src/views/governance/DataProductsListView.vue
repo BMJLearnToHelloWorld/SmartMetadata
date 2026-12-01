@@ -6,9 +6,8 @@
 import { computed, h, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
-import { Button, Form, Input, Select, Segmented, Typography, message } from 'ant-design-vue';
+import { Button, Drawer, Form, Input, Select, Segmented, Typography, message } from 'ant-design-vue';
 import { AppstoreOutlined, TableOutlined } from '@ant-design/icons-vue';
-import FormModal from '@/components/shared/FormModal.vue';
 import { createDataProduct, deleteDataProduct, listDataProducts, searchDataProducts } from '@/api/dataProducts';
 import { usePersonaViewMode } from '@/composables/usePersonaViewMode';
 import EntityCardGrid, { type EntityCardItem } from '@/features/crud/EntityCardGrid.vue';
@@ -17,7 +16,6 @@ import { listDomains } from '@/api/domains';
 import EntityListShell from '@/features/crud/EntityListShell.vue';
 import { requiredField } from '@/features/crud/formRules';
 import {
-  DEFAULT_PAGE_SIZE,
   canGoNext,
   canGoPrev,
   createCursorPager,
@@ -27,6 +25,8 @@ import {
   joinRefNames,
   type CursorPager,
 } from '@/features/crud/paging';
+import { TABLE_CARD_PAGE_SIZE } from '@/catalog/marketplaceTabs';
+import { loadGovernanceCatalog, type GovernanceCatalog } from '@/governance/catalogOptions';
 import type { EntityListColumn } from '@/features/crud/types';
 import { usePermissionStore } from '@/stores/permissions';
 import type { DataProduct, Domain } from '@/types/governance';
@@ -44,17 +44,36 @@ const pageAfter = ref<string | undefined>();
 const cursor = ref<CursorPager>(createCursorPager());
 const createOpen = ref(false);
 const creating = ref(false);
+const DATA_PRODUCT_TYPES = [
+  'RawData', 'DerivedData', 'Dataset', 'Reports', 'AnalyticView', 'Visualisation3D',
+  'Algorithm', 'DecisionSupport', 'AutomatedDecisionMaking', 'DataEnhancedProduct',
+  'DataDrivenService', 'DataEnabledPerformance', 'BIDirectional',
+] as const;
+const VISIBILITY_OPTIONS = ['Private', 'Invitation', 'Organisation', 'Dataspace', 'Public'] as const;
+const PORTFOLIO_PRIORITIES = ['Critical', 'High', 'Medium', 'Low'] as const;
 const form = reactive({
   name: '',
   displayName: '',
   description: '',
   domainFqns: [] as string[],
+  iconURL: '',
+  color: '',
+  coverImage: '',
+  ownerIds: [] as string[],
+  experts: [] as string[],
+  dataProductType: '',
+  visibility: '',
+  portfolioPriority: '',
 });
+const catalog = ref<GovernanceCatalog | null>(null);
 
 const columns = computed<EntityListColumn[]>(() => [
   { title: t('crud.name'), dataIndex: 'name', key: 'name' },
-  { title: t('crud.description'), dataIndex: 'description', key: 'description' },
+  { title: t('crud.owners'), key: 'owners' },
+  { title: t('crud.glossaryTerms'), key: 'glossaryTerms' },
   { title: t('governance.dataProducts.domains'), key: 'domains' },
+  { title: t('crud.tags'), key: 'tags' },
+  { title: t('marketplace.experts'), key: 'experts' },
 ]);
 
 // G3 search (pin DataProductListPage useListSearchInput, 300 ms debounce):
@@ -72,7 +91,7 @@ let loadGeneration = 0;
 
 const hasNext = computed(() =>
   isSearching.value
-    ? total.value !== undefined && searchOffset.value + DEFAULT_PAGE_SIZE < total.value
+    ? total.value !== undefined && searchOffset.value + TABLE_CARD_PAGE_SIZE < total.value
     : canGoNext(pageAfter.value),
 );
 const hasPrev = computed(() => (isSearching.value ? searchOffset.value > 0 : canGoPrev(cursor.value)));
@@ -142,7 +161,7 @@ function handleViewChange(next: PageViewMode): void {
 }
 
 function openProduct(record: DataProduct): void {
-  void router.push({ name: 'governance-data-product', params: { id: record.id } });
+  void router.push({ name: 'governance-data-product', params: { fqn: record.fullyQualifiedName || record.name || record.id } });
 }
 
 async function load(): Promise<void> {
@@ -154,7 +173,7 @@ async function load(): Promise<void> {
       const page = await searchDataProducts(
         debouncedSearch.value,
         searchOffset.value,
-        DEFAULT_PAGE_SIZE,
+        TABLE_CARD_PAGE_SIZE,
       );
       if (generation !== loadGeneration) {
         return;
@@ -163,7 +182,7 @@ async function load(): Promise<void> {
       total.value = page.total;
       pageAfter.value = undefined;
     } else {
-      const page = await listDataProducts({ limit: DEFAULT_PAGE_SIZE, after: cursor.value.after });
+      const page = await listDataProducts({ limit: TABLE_CARD_PAGE_SIZE, after: cursor.value.after });
       if (generation !== loadGeneration) {
         return;
       }
@@ -219,7 +238,7 @@ function onSearchEnter(): void {
 
 function onNext(): void {
   if (isSearching.value) {
-    searchOffset.value += DEFAULT_PAGE_SIZE;
+    searchOffset.value += TABLE_CARD_PAGE_SIZE;
   } else if (pageAfter.value) {
     cursor.value = goNext(cursor.value, pageAfter.value);
   }
@@ -228,7 +247,7 @@ function onNext(): void {
 
 function onPrev(): void {
   if (isSearching.value) {
-    searchOffset.value = Math.max(0, searchOffset.value - DEFAULT_PAGE_SIZE);
+    searchOffset.value = Math.max(0, searchOffset.value - TABLE_CARD_PAGE_SIZE);
   } else {
     cursor.value = goPrev(cursor.value);
   }
@@ -243,6 +262,16 @@ async function onCreate(): Promise<void> {
       description: form.description.trim(),
       displayName: form.displayName.trim() || undefined,
       domains: form.domainFqns,
+      style: {
+        iconURL: form.iconURL.trim() || undefined,
+        color: form.color.trim() || undefined,
+        coverImage: form.coverImage.trim() || undefined,
+      },
+      owners: (catalog.value?.owners ?? []).filter((owner) => form.ownerIds.includes(owner.id)),
+      experts: form.experts,
+      dataProductType: form.dataProductType || undefined,
+      visibility: form.visibility || undefined,
+      portfolioPriority: form.portfolioPriority || undefined,
     });
     createOpen.value = false;
     message.success(t('governance.dataProducts.created', { name: created.name }));
@@ -331,6 +360,7 @@ onMounted(() => {
       domains.value = page.data;
     })
     .catch(() => undefined);
+  void loadGovernanceCatalog().then((loaded) => { catalog.value = loaded; }).catch(() => undefined);
 });
 </script>
 
@@ -378,8 +408,8 @@ onMounted(() => {
     @refresh="load"
     @next="onNext"
     @prev="onPrev"
-    @view="(record) => router.push({ name: 'governance-data-product', params: { id: (record as DataProduct).id } })"
-    @edit="(record) => router.push({ name: 'governance-data-product', params: { id: (record as DataProduct).id } })"
+    @view="(record) => router.push({ name: 'governance-data-product', params: { fqn: (record as DataProduct).fullyQualifiedName || (record as DataProduct).name || (record as DataProduct).id } })"
+    @edit="(record) => router.push({ name: 'governance-data-product', params: { fqn: (record as DataProduct).fullyQualifiedName || (record as DataProduct).name || (record as DataProduct).id } })"
     @delete="(record) => onDelete(record as DataProduct)"
   >
     <template #actions>
@@ -408,30 +438,48 @@ onMounted(() => {
           href="#"
           :data-testid="`data-product-row-${(record as DataProduct).id}`"
           @click.prevent="
-            router.push({ name: 'governance-data-product', params: { id: (record as DataProduct).id } })
+            router.push({ name: 'governance-data-product', params: { fqn: (record as DataProduct).fullyQualifiedName || (record as DataProduct).name || (record as DataProduct).id } })
           "
         >
           {{ entityLabel(record as DataProduct) }}
         </a>
       </template>
+      <template v-else-if="column.key === 'owners'">
+        {{ joinRefNames((record as DataProduct).owners) || '—' }}
+      </template>
+      <template v-else-if="column.key === 'glossaryTerms'">
+        {{ ((record as DataProduct).tags ?? []).filter((tag) => tag.source === 'Glossary').map((tag) => tag.name || tag.tagFQN).join(', ') || '—' }}
+      </template>
       <template v-else-if="column.key === 'domains'">
         {{ joinRefNames((record as DataProduct).domains) || '—' }}
       </template>
+      <template v-else-if="column.key === 'tags'">
+        {{ ((record as DataProduct).tags ?? []).filter((tag) => tag.source !== 'Glossary').map((tag) => tag.name || tag.tagFQN).join(', ') || '—' }}
+      </template>
+      <template v-else-if="column.key === 'experts'">
+        {{ joinRefNames((record as DataProduct).experts) || '—' }}
+      </template>
     </template>
   </EntityListShell>
-  <FormModal
+  <Drawer
     :open="createOpen"
     :title="t('governance.dataProducts.createTitle')"
-    :ok-text="t('crud.create')"
-    :cancel-text="t('crud.cancel')"
-    :confirm-loading="creating"
-    @ok="onCreate" @cancel="createOpen = false">
+    :width="670"
+    data-testid="data-product-create-drawer"
+    @close="createOpen = false"
+  >
     <Form layout="vertical">
       <Form.Item :label="t('crud.name')" :rules="requiredField(t, t('crud.name'))">
         <Input v-model:value="form.name" data-testid="create-data-product-name" />
       </Form.Item>
-      <Form.Item :label="t('crud.description')" required>
-        <Input.TextArea v-model:value="form.description" :rows="3" />
+      <Form.Item :label="t('crud.displayName')" :extra="t('crud.displayNameHelp')">
+        <Input v-model:value="form.displayName" />
+      </Form.Item>
+      <Form.Item :label="t('label.icon-url')">
+        <Input v-model:value="form.iconURL" data-testid="create-data-product-icon" />
+      </Form.Item>
+      <Form.Item :label="t('marketplace.color')">
+        <Input v-model:value="form.color" data-testid="create-data-product-color" />
       </Form.Item>
       <Form.Item :label="t('governance.dataProducts.domains')" required>
         <Select v-model:value="form.domainFqns" mode="multiple" data-testid="create-data-product-domains">
@@ -444,11 +492,43 @@ onMounted(() => {
           </Select.Option>
         </Select>
       </Form.Item>
-      <Form.Item :label="t('crud.displayName')" :extra="t('crud.displayNameHelp')">
-        <Input v-model:value="form.displayName" />
+      <Form.Item :label="t('crud.owners')">
+        <Select v-model:value="form.ownerIds" mode="multiple" allow-clear data-testid="create-data-product-owners">
+          <Select.Option v-for="owner in catalog?.owners ?? []" :key="owner.id" :value="owner.id">
+            {{ owner.displayName || owner.name }}
+          </Select.Option>
+        </Select>
+      </Form.Item>
+      <Form.Item :label="t('marketplace.experts')">
+        <Select v-model:value="form.experts" mode="tags" allow-clear data-testid="create-data-product-experts" />
+      </Form.Item>
+      <Form.Item :label="t('governance.dataProducts.type')">
+        <Select v-model:value="form.dataProductType" allow-clear data-testid="create-data-product-type">
+          <Select.Option v-for="type in DATA_PRODUCT_TYPES" :key="type" :value="type">{{ type }}</Select.Option>
+        </Select>
+      </Form.Item>
+      <Form.Item :label="t('governance.dataProducts.visibility')">
+        <Select v-model:value="form.visibility" allow-clear>
+          <Select.Option v-for="item in VISIBILITY_OPTIONS" :key="item" :value="item">{{ item }}</Select.Option>
+        </Select>
+      </Form.Item>
+      <Form.Item :label="t('governance.dataProducts.portfolioPriority')">
+        <Select v-model:value="form.portfolioPriority" allow-clear>
+          <Select.Option v-for="item in PORTFOLIO_PRIORITIES" :key="item" :value="item">{{ item }}</Select.Option>
+        </Select>
+      </Form.Item>
+      <Form.Item :label="t('crud.description')" required>
+        <Input.TextArea v-model:value="form.description" :rows="3" />
+      </Form.Item>
+      <Form.Item :label="t('governance.dataProducts.coverImage')">
+        <Input v-model:value="form.coverImage" data-testid="create-data-product-cover-image" />
       </Form.Item>
     </Form>
-  </FormModal>
+    <template #footer>
+      <Button @click="createOpen = false">{{ t('crud.cancel') }}</Button>
+      <Button type="primary" :loading="creating" data-testid="create-data-product-submit" @click="onCreate">{{ t('crud.create') }}</Button>
+    </template>
+  </Drawer>
 </template>
 
 <style scoped>

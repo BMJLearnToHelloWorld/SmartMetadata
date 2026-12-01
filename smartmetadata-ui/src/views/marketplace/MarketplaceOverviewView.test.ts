@@ -116,10 +116,10 @@ function mountPage() {
     history: createMemoryHistory(),
     routes: [
       { path: '/data-marketplace', name: 'marketplace-overview', component: MarketplaceOverviewView },
-      { path: '/governance/domains', name: 'governance-domains', component: { template: '<div />' } },
-      { path: '/governance/data-products', name: 'governance-data-products', component: { template: '<div />' } },
-      { path: '/governance/domains/:fqn', name: 'governance-domain', component: { template: '<div />' } },
-      { path: '/governance/data-products/:id', name: 'governance-data-product', component: { template: '<div />' } },
+      { path: '/domain', name: 'governance-domains', component: { template: '<div />' } },
+      { path: '/dataProduct', name: 'governance-data-products', component: { template: '<div />' } },
+      { path: '/domain/:fqn', name: 'governance-domain', component: { template: '<div />' } },
+      { path: '/dataProduct/:fqn', name: 'governance-data-product', component: { template: '<div />' } },
     ],
   });
   return { pinia, router };
