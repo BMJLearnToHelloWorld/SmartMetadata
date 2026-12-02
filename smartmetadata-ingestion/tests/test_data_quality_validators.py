@@ -397,6 +397,25 @@ def test_median_sql_per_dialect_mysql_renders_and_mariadb_fails_closed() -> None
         )
 
 
+def test_median_on_enum_column_fails_closed() -> None:
+    # PDR-1: L6 removed "enum" from is_string_type (pin: ENUM is neither
+    # quantifiable nor concatenable, so official Median.fn returns None).
+    # The validator must fail closed instead of running percentile over the
+    # raw ENUM values and comparing the returned string against the float
+    # bounds (TypeError in _AggregateBetweenValidator.run).
+    enum_table = _table(
+        columns=COLUMNS + (TableColumnInfo(name="status", data_type="ENUM"),)
+    )
+    with pytest.raises(WorkflowError, match="median"):
+        _run(
+            "columnValueMedianToBeBetween",
+            {"percentile_cont(0.50)": "active"},
+            column="status",
+            params={"minValueForMedianInCol": "1", "maxValueForMedianInCol": "10"},
+            table=enum_table,
+        )
+
+
 def test_in_set_match_enum_and_any() -> None:
     record, execute = _run(
         "columnValuesToBeInSet",

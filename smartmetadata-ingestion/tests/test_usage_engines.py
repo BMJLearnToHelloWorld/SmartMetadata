@@ -489,6 +489,16 @@ def test_shared_query_log_source_decodes_utf8_query_blob_like_official_tablequer
     assert QueryLogSource.format_query(source, "SELECT *\\nFROM t") == "SELECT *\nFROM t"
 
 
+def test_shared_query_log_source_rejects_memoryview_like_official_tablequery() -> None:
+    # Official Lineage has no format_query: the raw driver value goes
+    # into TableQuery.query: str, and Pydantic v2 rejects memoryview
+    # (string_type). The shared default must raise instead of letting
+    # str() turn it into "<memory at 0x...>".
+    source = MysqlUsageSource(_config("mysql-usage"), connect=_factory(FakeCursor([])))
+    with pytest.raises(TypeError, match="memoryview"):
+        QueryLogSource.format_query(source, memoryview(b"SELECT 1"))
+
+
 def test_query_log_source_produce_decodes_utf8_blob_and_skips_invalid() -> None:
     # Lineage constructs a bare QueryLogSource (no Usage override).
     sql = (
@@ -509,3 +519,23 @@ def test_query_log_source_produce_decodes_utf8_blob_and_skips_invalid() -> None:
     assert len(records) == 1
     assert records[0].query == sql
     assert records[0].query.startswith("INSERT")
+
+
+def test_query_log_source_produce_skips_memoryview_row() -> None:
+    # A memoryview query_text row is rejected by format_query and
+    # skipped by the per-row handler, like an invalid-UTF-8 row:
+    # the good row still produces a record.
+    sql = "SELECT * FROM nova_commerce.fact_work_order"
+    good = (sql.encode("utf-8"), *ROW[1:])
+    bad = (memoryview(b"SELECT 1"), *ROW[1:])
+    cursor = FakeCursor([good, bad])
+    source = QueryLogSource(
+        _config("mysql-lineage"),
+        MYSQL_QUERY_LOG_SPEC,
+        lambda *args, **kwargs: None,
+        lambda *args, **kwargs: [],
+        connect=_factory(cursor),
+    )
+    records = list(source.produce())
+    assert len(records) == 1
+    assert records[0].query == sql

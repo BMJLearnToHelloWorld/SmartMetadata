@@ -33,7 +33,10 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, ClassVar
 
-from smartmetadata_ingestion.connectors.profile_sql import is_string_type
+from smartmetadata_ingestion.connectors.profile_sql import (
+    is_numeric_type,
+    is_string_type,
+)
 from smartmetadata_ingestion.data_quality import sql as dq_sql
 from smartmetadata_ingestion.data_quality.models import (
     PulledTestCase,
@@ -560,6 +563,25 @@ class ColumnValueMedianToBeBetweenValidator(_AggregateBetweenValidator):
     min_param = "minValueForMedianInCol"
     max_param = "maxValueForMedianInCol"
     metric_name = "median"
+
+    def run(self) -> TestCaseResultRecord:
+        # Pin's Median.fn returns None for columns that are neither
+        # quantifiable nor concatenable (window/median.py) — ENUM is in
+        # neither set (orm/registry.py: QUANTIFIABLE_SET /
+        # CONCATENABLE_SET). Running percentile over the raw values would
+        # return a string and crash the float comparison in the base run()
+        # instead, so fail closed here; the workflow turns the
+        # WorkflowError into a per-case Aborted result, matching pin's
+        # validator (which aborts when the metric comes back None).
+        data_type = self._column_data_type()
+        if not is_numeric_type(data_type) and not is_string_type(data_type):
+            raise WorkflowError(
+                f"test case {self.test_case.fully_qualified_name!r} cannot "
+                f"compute a median for column {self._column()!r} of type "
+                f"{data_type!r}: official Median is None for columns that "
+                "are neither quantifiable nor concatenable"
+            )
+        return super().run()
 
     def _aggregate_sql(self, column_sql: str) -> str:
         if is_string_type(self._column_data_type()):
