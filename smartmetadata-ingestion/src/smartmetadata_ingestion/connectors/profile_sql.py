@@ -622,7 +622,7 @@ def is_time_type(data_type: str | None) -> bool:
     return base in {"time", "time without time zone", "time with time zone"}
 
 
-def _can_hold_empty_string(data_type: str | None) -> bool:
+def can_hold_empty_string(data_type: str | None) -> bool:
     """Pin ``can_hold_empty_string`` (null_missing_count.py:57-78): False
     for quantifiable and date-time columns, and for the 9
     NON_EMPTY_STRING_TYPES — Boolean, UUID, IP, Time, Interval, Enum,
@@ -1172,7 +1172,7 @@ class SqlProfileReader:
         if wanted("valuesCount"):
             add("values_count", f"COUNT({column})")
         if wanted("nullMissingCount"):
-            if _can_hold_empty_string(data_type):
+            if can_hold_empty_string(data_type):
                 add(
                     "null_missing_count",
                     f"SUM(CASE WHEN {column} IS NULL THEN 1 WHEN {column} = '' THEN 1 ELSE 0 END)",
