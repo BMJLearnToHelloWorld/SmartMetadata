@@ -14,7 +14,7 @@ Aligns to Apache OpenMetadata RedshiftSource / RedshiftConnection.
 from __future__ import annotations
 
 from collections.abc import Iterable
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from smartmetadata_ingestion.config import SourceConfig
 from smartmetadata_ingestion.connectors import redshift_common as redshift
@@ -31,6 +31,9 @@ from smartmetadata_ingestion.connectors.json_schema import (
     require_json_sampling_support,
 )
 from smartmetadata_ingestion.connectors.owners import resolve_owner_names
+from smartmetadata_ingestion.connectors.redshift_incremental import (
+    RedshiftIncrementalTableProcessor,
+)
 from smartmetadata_ingestion.connectors.registry import register_source
 from smartmetadata_ingestion.connectors.select import (
     is_configured_schema,
@@ -40,18 +43,17 @@ from smartmetadata_ingestion.connectors.select import (
 from smartmetadata_ingestion.connectors.table_types import map_table_type
 from smartmetadata_ingestion.datatypes import check_col_length, map_postgres_type
 from smartmetadata_ingestion.fqn import build_fqn, quote_name
-from smartmetadata_ingestion.lineage.dialect import dialect_for_connection_type
-from smartmetadata_ingestion.lineage.resolution import view_parent_schema_tables
 from smartmetadata_ingestion.records import (
     ColumnRecord,
     DatabaseRecord,
     DatabaseServiceRecord,
-    LineageEndpoint,
-    LineageRecord,
     SchemaRecord,
     TableRecord,
     WorkflowRecord,
 )
+
+if TYPE_CHECKING:
+    from smartmetadata_ingestion.incremental import ResolvedIncremental
 
 
 @register_source("redshift")
@@ -64,6 +66,7 @@ class RedshiftSource:
         *,
         reader: redshift.CatalogReader | None = None,
         connect=None,
+        incremental: ResolvedIncremental | None = None,
     ) -> None:
         self._config = config
         raw = config.connection or {}
@@ -79,12 +82,20 @@ class RedshiftSource:
             )
         else:
             self._reader = None
+        self._incremental = incremental
+        self._deleted_table_fqns: list[str] = []
+        self._processors: dict[str, RedshiftIncrementalTableProcessor] = {}
 
     def prepare(self) -> None:
         redshift.run_connection_test(self._config.connection or {})
 
     def close(self) -> None:
         return None
+
+    def deleted_table_fqns(self) -> list[str]:
+        """FQNs of tables the incremental change feed reported as
+        dropped during this run (empty on a full run)."""
+        return list(self._deleted_table_fqns)
 
     def produce(self) -> Iterable[WorkflowRecord]:
         yield self._service_record()
@@ -93,6 +104,7 @@ class RedshiftSource:
         require_json_sampling_support(reader, "Redshift", enabled=self._config.extract_json_schema)
         for database in self._selected_databases(reader):
             yield DatabaseRecord(name=database.name, service=self._config.service_name)
+            self._build_incremental_processor(reader, database.name)
             for schema in self._selected_schemas(reader, database.name):
                 database_fqn = build_fqn(self._config.service_name, database.name)
                 yield SchemaRecord(name=schema.name, database=database_fqn)
@@ -105,7 +117,9 @@ class RedshiftSource:
                     service_name=self._config.service_name,
                     schema_name=schema.name,
                 )
-                for table in reader.list_tables(database.name, schema.name):
+                for table in self._tables_for_schema(
+                    reader, database.name, schema.name
+                ):
                     table_type = map_table_type(table.table_type)
                     if not is_selected_table(
                         table.name,
@@ -155,8 +169,44 @@ class RedshiftSource:
                         owner_names=owner_names,
                         schema_definition=ddl,
                     )
-            if self._config.include_view_lineage:
-                yield from self._view_lineage(reader, database.name)
+
+    def _build_incremental_processor(
+        self, reader: redshift.CatalogReader, database: str
+    ) -> None:
+        """Build the change-feed processor for one database.
+
+        On an incremental run the ``SYS_QUERY_HISTORY`` feed replaces
+        the full table listing: only changed tables are produced, and
+        dropped tables are recorded for the workflow's delete step
+        instead (official ``RedshiftIncrementalTableProcessor``).
+        """
+        if self._incremental is None or not self._incremental.enabled:
+            return
+        start = self._incremental.start_datetime_utc
+        if start is None:
+            return
+        processor = RedshiftIncrementalTableProcessor(
+            query_changes=reader.list_table_changes,
+            default_schema=reader.current_schema(),
+        )
+        processor.set_table_map(database, start)
+        self._processors[database] = processor
+        for schema_name, table_name in processor.get_deleted():
+            self._deleted_table_fqns.append(
+                build_fqn(
+                    self._config.service_name, database, schema_name, table_name
+                )
+            )
+
+    def _tables_for_schema(
+        self, reader: redshift.CatalogReader, database: str, schema: str
+    ) -> list[redshift.TableRow]:
+        tables = list(reader.list_tables(database, schema))
+        processor = self._processors.get(database)
+        if processor is None:
+            return tables
+        allowed = processor.get_not_deleted(schema)
+        return [table for table in tables if table.name in allowed]
 
     def _service_record(self) -> DatabaseServiceRecord:
         connection = redshift.build_service_connection_config(
@@ -232,37 +282,6 @@ class RedshiftSource:
                 )
             )
         return columns
-
-    def _view_lineage(
-        self, reader: redshift.CatalogReader, database_name: str
-    ) -> Iterable[LineageRecord]:
-        known = {
-            (t.schema_name, t.name)
-            for schema in self._selected_schemas(reader, database_name)
-            for t in reader.list_tables(database_name, schema.name)
-        }
-        for view in reader.list_views(database_name):
-            if (view.schema_name, view.name) not in known:
-                continue
-            to_fqn = build_fqn(
-                self._config.service_name, database_name, view.schema_name, view.name
-            )
-            for schema_name, table_name in view_parent_schema_tables(
-                view.definition, dialect_for_connection_type("redshift"), view.schema_name
-            ):
-                if (schema_name, table_name) not in known:
-                    continue
-                if schema_name == view.schema_name and table_name == view.name:
-                    continue
-                from_fqn = build_fqn(
-                    self._config.service_name, database_name, schema_name, table_name
-                )
-                yield LineageRecord(
-                    from_entity=LineageEndpoint(type="table", fqn=from_fqn),
-                    to_entity=LineageEndpoint(type="table", fqn=to_fqn),
-                    source="ViewLineage",
-                    sql_query=view.definition,
-                )
 
 
 def _as_int(value: Any) -> int | None:
