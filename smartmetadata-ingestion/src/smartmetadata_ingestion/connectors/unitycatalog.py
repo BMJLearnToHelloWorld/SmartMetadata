@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from functools import partial
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from smartmetadata_ingestion.config import SourceConfig
 from smartmetadata_ingestion.connectors import databricks_common as dbx
@@ -46,20 +46,22 @@ from smartmetadata_ingestion.connectors.tags import (
     UNITY_CATALOG_TAG_MAPPING,
     TagCollector,
 )
+from smartmetadata_ingestion.connectors.unitycatalog_incremental import (
+    UnityCatalogIncrementalTableProcessor,
+)
 from smartmetadata_ingestion.datatypes import check_col_length, map_databricks_type
 from smartmetadata_ingestion.fqn import build_fqn, quote_name
-from smartmetadata_ingestion.lineage.dialect import dialect_for_connection_type
-from smartmetadata_ingestion.lineage.resolution import view_parent_schema_tables
 from smartmetadata_ingestion.records import (
     ColumnRecord,
     DatabaseRecord,
     DatabaseServiceRecord,
-    LineageEndpoint,
-    LineageRecord,
     SchemaRecord,
     TableRecord,
     WorkflowRecord,
 )
+
+if TYPE_CHECKING:
+    from smartmetadata_ingestion.incremental import ResolvedIncremental
 
 
 @register_source("unitycatalog")
@@ -72,11 +74,15 @@ class UnityCatalogSource:
         *,
         reader: dbx.CatalogReader | None = None,
         connect=None,
+        incremental: ResolvedIncremental | None = None,
     ) -> None:
         self._config = config
         self._reader = reader or (
             dbx.CursorCatalogReader(connect) if connect is not None else None
         )
+        self._incremental = incremental
+        self._deleted_table_fqns: list[str] = []
+        self._processors: dict[str, UnityCatalogIncrementalTableProcessor] = {}
 
     def prepare(self) -> None:
         # Official UnityCatalogConnection requires hostPort + authType; httpPath optional.
@@ -84,6 +90,12 @@ class UnityCatalogSource:
 
     def close(self) -> None:
         return None
+
+    def deleted_table_fqns(self) -> list[str]:
+        """FQNs of tables the incremental detection reported as
+        dropped (and not re-created) during this run (empty on a
+        full run)."""
+        return list(self._deleted_table_fqns)
 
     @property
     def include_metric_views(self) -> bool:
@@ -115,6 +127,7 @@ class UnityCatalogSource:
             if collector is not None:
                 yield from collector.definitions()
             database_fqn = build_fqn(self._config.service_name, database.name)
+            self._build_incremental_processor(reader, database.name)
             yield DatabaseRecord(
                 name=database.name,
                 service=self._config.service_name,
@@ -127,6 +140,7 @@ class UnityCatalogSource:
                     database=database_fqn,
                     tags=collector.labels_for(schema_fqn) if collector is not None else [],
                 )
+                self._record_deleted_tables(database.name, schema.name)
                 constraints = schema_constraints_for_database_schema(
                     reader,
                     database.name,
@@ -134,7 +148,7 @@ class UnityCatalogSource:
                     schema_name=schema.name,
                 )
                 for record in map_ordered(
-                    reader.list_tables(database.name, schema.name),
+                    self._tables_for_schema(reader, database.name, schema.name),
                     partial(
                         self._table_record,
                         reader=reader,
@@ -148,8 +162,52 @@ class UnityCatalogSource:
                 ):
                     if record is not None:
                         yield record
-            if self._config.include_view_lineage:
-                yield from self._view_lineage(reader, database.name)
+
+    def _build_incremental_processor(
+        self, reader: dbx.CatalogReader, catalog: str
+    ) -> None:
+        """Build the change/delete detector for one catalog.
+
+        On an incremental run the ``information_schema`` + audit
+        detection replaces the full table listing: only changed
+        tables are produced, and tables deleted without being
+        re-created are recorded for the workflow's delete step
+        instead (official ``UnityCatalogIncrementalTableProcessor``).
+        """
+        if self._incremental is None or not self._incremental.enabled:
+            return
+        start_ms = self._incremental.start_timestamp_ms
+        if start_ms is None:
+            return
+        processor = UnityCatalogIncrementalTableProcessor(
+            query_changed=reader.list_changed_tables,
+            query_deleted=reader.list_deleted_tables,
+        )
+        processor.set_table_map(catalog, start_ms)
+        self._processors[catalog] = processor
+
+    def _record_deleted_tables(self, catalog: str, schema: str) -> None:
+        """Record dropped-not-recreated tables for one schema."""
+        processor = self._processors.get(catalog)
+        if processor is None:
+            return
+        deleted = processor.get_deleted(schema) - processor.get_changed(schema)
+        for table_name in sorted(deleted):
+            self._deleted_table_fqns.append(
+                build_fqn(
+                    self._config.service_name, catalog, schema, table_name
+                )
+            )
+
+    def _tables_for_schema(
+        self, reader: dbx.CatalogReader, catalog: str, schema: str
+    ) -> list[dbx.TableRow]:
+        tables = list(reader.list_tables(catalog, schema))
+        processor = self._processors.get(catalog)
+        if processor is None:
+            return tables
+        changed = processor.get_changed(schema)
+        return [table for table in tables if table.name in changed]
 
     def _table_record(
         self,
@@ -303,37 +361,6 @@ class UnityCatalogSource:
                 )
             )
         return columns
-
-    def _view_lineage(
-        self, reader: dbx.CatalogReader, database_name: str
-    ) -> Iterable[LineageRecord]:
-        known_tables = {
-            (table.schema_name, table.name)
-            for schema in self._selected_schemas(reader, database_name)
-            for table in reader.list_tables(database_name, schema.name)
-        }
-        for view in reader.list_views(database_name):
-            if (view.schema_name, view.name) not in known_tables:
-                continue
-            to_fqn = build_fqn(
-                self._config.service_name, database_name, view.schema_name, view.name
-            )
-            for schema_name, table_name in view_parent_schema_tables(
-                view.definition, dialect_for_connection_type("unitycatalog"), view.schema_name
-            ):
-                if (schema_name, table_name) not in known_tables:
-                    continue
-                if schema_name == view.schema_name and table_name == view.name:
-                    continue
-                from_fqn = build_fqn(
-                    self._config.service_name, database_name, schema_name, table_name
-                )
-                yield LineageRecord(
-                    from_entity=LineageEndpoint(type="table", fqn=from_fqn),
-                    to_entity=LineageEndpoint(type="table", fqn=to_fqn),
-                    source="ViewLineage",
-                    sql_query=view.definition,
-                )
 
 
 def _as_int(value: Any) -> int | None:

@@ -166,6 +166,14 @@ class CatalogReader(Protocol):
 
     def list_views(self, database: str) -> Sequence[ViewRow]: ...
 
+    def list_changed_tables(
+        self, catalog: str, start_timestamp_ms: int
+    ) -> Sequence[tuple[Any, ...]]: ...
+
+    def list_deleted_tables(
+        self, catalog: str, start_timestamp_ms: int
+    ) -> Sequence[tuple[Any, ...]]: ...
+
     def list_catalog_tags(self, database: str) -> Sequence[TagRow]: ...
 
     def list_schema_tags(self, database: str) -> Sequence[TagRow]: ...
@@ -202,6 +210,8 @@ class SequenceCatalogReader:
         columns: Sequence[ColumnRow] = (),
         views: Sequence[ViewRow] = (),
         ddls: Mapping[tuple[str, str, str], str] | None = None,
+        changed_tables: Mapping[str, Sequence[tuple[Any, ...]]] | None = None,
+        deleted_tables: Mapping[str, Sequence[tuple[Any, ...]]] | None = None,
         catalog_tags: Sequence[TagRow] = (),
         schema_tags: Sequence[TagRow] = (),
         table_tags: Sequence[TagRow] = (),
@@ -213,6 +223,8 @@ class SequenceCatalogReader:
         self._columns = list(columns)
         self._views = list(views)
         self._ddls = dict(ddls or {})
+        self._changed_tables = dict(changed_tables or {})
+        self._deleted_tables = dict(deleted_tables or {})
         self._catalog_tags = list(catalog_tags)
         self._schema_tags = list(schema_tags)
         self._table_tags = list(table_tags)
@@ -242,6 +254,16 @@ class SequenceCatalogReader:
 
     def list_views(self, database: str) -> Sequence[ViewRow]:
         return [row for row in self._views if row.database_name == database]
+
+    def list_changed_tables(
+        self, catalog: str, start_timestamp_ms: int
+    ) -> Sequence[tuple[Any, ...]]:
+        return list(self._changed_tables.get(catalog, ()))
+
+    def list_deleted_tables(
+        self, catalog: str, start_timestamp_ms: int
+    ) -> Sequence[tuple[Any, ...]]:
+        return list(self._deleted_tables.get(catalog, ()))
 
     def list_catalog_tags(self, database: str) -> Sequence[TagRow]:
         return [row for row in self._catalog_tags if row.catalog_name == database]
@@ -621,6 +643,46 @@ class CursorCatalogReader:
         if not rows:
             return None
         return rows[0][0]
+
+    def list_changed_tables(
+        self, catalog: str, start_timestamp_ms: int
+    ) -> Sequence[tuple[Any, ...]]:
+        """Tables changed since ``start_timestamp_ms`` (official
+        ``UNITY_CATALOG_GET_CHANGED_TABLES``): ``information_schema``
+        rows as ``(table_schema, table_name)``.
+
+        The catalog name and timestamp are interpolated, not bound —
+        Databricks SQL uses ``?`` params and these queries need the
+        name inline. Callers validate the catalog against an
+        allowlist first (``UnityCatalogIncrementalTableProcessor``);
+        the timestamp is an integer.
+        """
+        from smartmetadata_ingestion.connectors.unitycatalog_incremental import (
+            UNITY_CATALOG_GET_CHANGED_TABLES,
+        )
+
+        return self._fetch(
+            UNITY_CATALOG_GET_CHANGED_TABLES.format(
+                catalog=catalog, start_timestamp=start_timestamp_ms
+            )
+        )
+
+    def list_deleted_tables(
+        self, catalog: str, start_timestamp_ms: int
+    ) -> Sequence[tuple[Any, ...]]:
+        """Tables deleted since ``start_timestamp_ms`` (official
+        ``UNITY_CATALOG_GET_DELETED_TABLES``): ``system.access.audit``
+        rows as ``(catalog.schema.table,)``. Same interpolation note
+        as ``list_changed_tables``."""
+        from smartmetadata_ingestion.connectors.unitycatalog_incremental import (
+            UNITY_CATALOG_GET_DELETED_TABLES,
+        )
+
+        return self._fetch(
+            UNITY_CATALOG_GET_DELETED_TABLES.format(
+                catalog=catalog, start_timestamp=start_timestamp_ms
+            )
+        )
 
     def _fetch(self, sql: str, params: tuple[Any, ...] = ()) -> list[tuple[Any, ...]]:
         with self._connect() as connection:
