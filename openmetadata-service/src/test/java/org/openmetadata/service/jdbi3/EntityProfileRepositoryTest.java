@@ -108,7 +108,8 @@ class EntityProfileRepositoryTest {
 
   @Test
   void malformedColumnProfileFails400AndIsNotStored() {
-    // The unknown key used to be executionSource (C-7 live shape: the old sink posted it on every column), but it is a legal ColumnProfile field now, so use a bogus key instead.
+    // The unknown key used to be executionSource (C-7 live shape: the old sink posted it on every
+    // column), but it is a legal ColumnProfile field now, so use a bogus key instead.
     Map<String, Object> data = malformedColumnData();
 
     BadRequestException thrown =
