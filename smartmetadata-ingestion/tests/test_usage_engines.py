@@ -42,7 +42,6 @@ from smartmetadata_ingestion.lineage.dialect import Dialect
 from smartmetadata_ingestion.records import TableQueryRecord
 from smartmetadata_ingestion.usage.query_log import (
     QueryLogSource,
-    format_query_text,
     get_query_log_spec,
     load_query_log_specs,
     registered_query_log_engines,
@@ -499,6 +498,16 @@ def test_shared_query_log_source_rejects_memoryview_like_official_tablequery() -
         QueryLogSource.format_query(source, memoryview(b"SELECT 1"))
 
 
+def test_mysql_usage_format_query_rejects_memoryview() -> None:
+    # PDR pending-2: the MySQL Usage override had the same str() fallback
+    # as the shared default before PDR-4 — a memoryview row would become
+    # "<memory at 0x...>" instead of being skipped. The override must
+    # reject it the same way; the per-row handler skips the row.
+    source = MysqlUsageSource(_config("mysql-usage"), connect=_factory(FakeCursor([])))
+    with pytest.raises(TypeError, match="memoryview"):
+        source.format_query(memoryview(b"SELECT 1"))
+
+
 def test_query_log_source_produce_decodes_utf8_blob_and_skips_invalid() -> None:
     # Lineage constructs a bare QueryLogSource (no Usage override).
     sql = (
@@ -536,6 +545,21 @@ def test_query_log_source_produce_skips_memoryview_row() -> None:
         lambda *args, **kwargs: [],
         connect=_factory(cursor),
     )
+    records = list(source.produce())
+    assert len(records) == 1
+    assert records[0].query == sql
+
+
+def test_mysql_usage_produce_skips_memoryview_row() -> None:
+    # PDR pending-2: same skip behavior through the MySQL Usage
+    # override — the memoryview row is rejected by its format_query
+    # and skipped by the per-row handler; the good row still produces
+    # a record.
+    sql = "SELECT * FROM nova_commerce.fact_work_order"
+    good = (sql.encode("utf-8"), *ROW[1:])
+    bad = (memoryview(b"SELECT 1"), *ROW[1:])
+    cursor = FakeCursor([good, bad])
+    source = MysqlUsageSource(_config("mysql-usage"), connect=_factory(cursor))
     records = list(source.produce())
     assert len(records) == 1
     assert records[0].query == sql

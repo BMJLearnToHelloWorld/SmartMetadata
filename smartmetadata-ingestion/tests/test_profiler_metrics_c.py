@@ -56,9 +56,9 @@ from smartmetadata_ingestion.connectors.postgres_profiler import (
     PostgresProfilerInterface,
 )
 from smartmetadata_ingestion.connectors.profile_sql import (
-    _can_hold_empty_string,
     _is_not_compute_type,
     _typed_value,
+    can_hold_empty_string,
     is_datetime_type,
     is_enum_type,
     is_numeric_type,
@@ -985,23 +985,23 @@ def test_type_classification_word_boundaries() -> None:
     assert is_time_type("time without time zone")
     assert not is_time_type("timestamp without time zone")
     assert not is_time_type("datetime")
-    assert not _can_hold_empty_string("enum")
-    assert not _can_hold_empty_string("uuid")
-    assert not _can_hold_empty_string("interval")
+    assert not can_hold_empty_string("enum")
+    assert not can_hold_empty_string("uuid")
+    assert not can_hold_empty_string("interval")
     # Pin literal rule (null_missing_count.py:57-78, verified by running
     # pin's function): MAP/STRUCT count '' (SQAMap is a String subclass,
     # SQAStruct a String-impl decorator); SET does not (SQASet subclasses
     # ARRAY); BIT does not (OM BIT falls to NullType, dropped by
     # NOT_COMPUTE); ARRAY spellings do not.
-    assert not _can_hold_empty_string("bit")
-    assert not _can_hold_empty_string("set")
-    assert _can_hold_empty_string("map<string,string>")
-    assert _can_hold_empty_string("struct<a:int>")
-    assert _can_hold_empty_string("struct<ts:timestamp>")
-    assert _can_hold_empty_string("map<string,array<int>>")
-    assert not _can_hold_empty_string("array<string>")
-    assert not _can_hold_empty_string("integer[]")
-    assert _can_hold_empty_string("character varying")
+    assert not can_hold_empty_string("bit")
+    assert not can_hold_empty_string("set")
+    assert can_hold_empty_string("map<string,string>")
+    assert can_hold_empty_string("struct<a:int>")
+    assert can_hold_empty_string("struct<ts:timestamp>")
+    assert can_hold_empty_string("map<string,array<int>>")
+    assert not can_hold_empty_string("array<string>")
+    assert not can_hold_empty_string("integer[]")
+    assert can_hold_empty_string("character varying")
     assert _is_not_compute_type(None)
     assert _is_not_compute_type("json")
     assert _is_not_compute_type("integer[]")
