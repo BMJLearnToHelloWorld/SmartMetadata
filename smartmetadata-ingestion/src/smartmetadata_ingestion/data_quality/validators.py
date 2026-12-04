@@ -33,6 +33,7 @@ from ast import literal_eval
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
+from decimal import Decimal
 from typing import Any, ClassVar
 
 import sqlparse
@@ -101,11 +102,18 @@ def parse_threshold(test_case: PulledTestCase) -> FailureThreshold:
 
 
 def row_within(failed: int, total: int | None, threshold: FailureThreshold) -> bool:
-    """Row tolerance: failures within the threshold (official `_apply_row_threshold`)."""
+    """Row tolerance: failures within the threshold (official `_apply_row_threshold`).
+
+    The percentage comparison is exact Decimal arithmetic, like the
+    official helper: dividing the failures first goes through an
+    inexact float (7 / 100 * 100 is 7.000000000000001) and fails a count
+    sitting exactly on the threshold.
+    """
     if threshold.unit == "PERCENTAGE":
         if total is None or total <= 0:
             return failed <= 0
-        return failed / total * 100 <= threshold.value
+        allowed = Decimal(str(threshold.value)) / 100 * total
+        return failed <= allowed
     return failed <= threshold.value
 
 
@@ -1456,7 +1464,10 @@ class TableRowInsertedCountToBeBetweenValidator(Validator):
     Counts rows whose timestamp column (``columnName``) is at or after
     now minus ``rangeInterval`` ``rangeType`` (HOUR/DAY/MONTH/YEAR), then
     compares against the ``min``/``max`` bounds widened by the failure
-    threshold, like the other between validators.
+    threshold, like the other between validators. A DATE column counts
+    against a date cutoff: the official ``dispatch_to_date_or_datetime``
+    dispatches DATE to ``DateAddFn``, which casts the cutoff back to a
+    date — a timestamp cutoff would drop the cutoff day's rows.
     """
 
     definition_name = "tableRowInsertedCountToBeBetween"
@@ -1464,7 +1475,8 @@ class TableRowInsertedCountToBeBetweenValidator(Validator):
     def run(self) -> TestCaseResultRecord:
         column_name = self._param("columnName", required=True)
         assert column_name is not None
-        if self.table.column(column_name) is None:
+        column_info = self.table.column(column_name)
+        if column_info is None:
             raise WorkflowError(
                 f"column {column_name!r} of test case "
                 f"{self.test_case.fully_qualified_name!r} is not in table "
@@ -1476,7 +1488,12 @@ class TableRowInsertedCountToBeBetweenValidator(Validator):
         assert range_interval is not None
         table = self._table_sql()
         column = dq_sql.quote_ident(self.dialect, column_name)
-        cutoff = dq_sql.timestamp_cutoff_sql(self.dialect, range_interval, range_type)
+        if (column_info.data_type or "").strip().upper() == "DATE":
+            cutoff = dq_sql.date_cutoff_sql(self.dialect, range_interval, range_type)
+        else:
+            cutoff = dq_sql.timestamp_cutoff_sql(
+                self.dialect, range_interval, range_type
+            )
         inserted = self._count(f"SELECT COUNT(*) FROM {table} WHERE {column} >= {cutoff}")
         min_bound, max_bound = widen_bounds(
             self._float_param("min"),
@@ -1514,9 +1531,11 @@ class _RuleLibraryValidator(Validator):
     reserved_params: ClassVar[frozenset[str]]
 
     def _sql_template(self) -> str:
-        template = self.test_case.definition_sql_expression or self.test_case.param(
-            "sqlExpression"
-        )
+        # The template lives on the definition only (official
+        # ``compile_sql_expression`` reads ``test_definition.sqlExpression``
+        # and raises when it is absent); a test-case parameter of the same
+        # name is not a template.
+        template = self.test_case.definition_sql_expression
         if not template:
             raise WorkflowError(
                 f"test case {self.test_case.fully_qualified_name!r} has no "

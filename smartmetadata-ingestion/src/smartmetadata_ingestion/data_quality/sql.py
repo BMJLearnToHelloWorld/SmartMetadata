@@ -173,6 +173,41 @@ def timestamp_cutoff_sql(dialect: str, interval: int, unit: str) -> str:
     )
 
 
+def date_cutoff_sql(dialect: str, interval: int, unit: str) -> str:
+    """Render \"today minus ``interval`` ``unit``\" as a DATE for the dialect.
+
+    The inserted-count validator counts rows whose DATE column is at or
+    after this cutoff (official ``dispatch_to_date_or_datetime``: a DATE
+    column dispatches to ``DateAddFn``, whose compiles all cast the
+    result back to a date — a plain timestamp cutoff would drop the
+    cutoff day's rows, since a DATE value reads as midnight). ``unit``
+    is one of ``HOUR``/``DAY``/``MONTH``/``YEAR`` (the seed JSON's
+    ``rangeType``); anything else fails closed.
+    """
+    unit = unit.strip().upper()
+    if unit not in _INTERVAL_UNITS:
+        raise WorkflowError(
+            f"unsupported rangeType {unit!r}: expected one of HOUR, DAY, MONTH, YEAR"
+        )
+    if dialect in _POSTGRES_INTERVAL_DIALECTS:
+        return f"CAST(CURRENT_DATE - INTERVAL '{interval} {unit}' AS DATE)"
+    if dialect in {"mysql", "mariadb", "doris"}:
+        return f"CAST(CURRENT_DATE - INTERVAL {interval} {unit} AS DATE)"
+    if dialect in {"mssql", "snowflake"}:
+        return f"CAST(DATEADD({unit}, {-interval}, GETDATE()) AS DATE)"
+    if dialect in {"databricks", "unitycatalog", "trino", "athena"}:
+        return f"CAST(CURRENT_DATE - INTERVAL '{interval}' {unit} AS DATE)"
+    if dialect == "sqlite":
+        return f"DATE('now', 'localtime', '{-interval} {unit.lower()}')"
+    if dialect == "bigquery":
+        return f"CAST(CURRENT_DATE - interval {interval} {unit} AS DATE)"
+    if dialect == "oracle":
+        return f"TO_DATE(CURRENT_DATE - INTERVAL '{interval}' {unit})"
+    raise WorkflowError(
+        f"inserted-count validators have no compiled date cutoff for dialect {dialect!r}"
+    )
+
+
 def length_sql(dialect: str, column_sql: str) -> str:
     if dialect == "mssql":
         return f"LEN({column_sql})"

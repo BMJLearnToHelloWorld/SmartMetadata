@@ -155,6 +155,14 @@ def test_threshold_parsing_and_bounds() -> None:
     pct = parse_threshold(_case("x", params={"threshold": "2", "thresholdUnit": "PERCENTAGE"}))
     assert row_within(2, 100, pct)
     assert not row_within(3, 100, pct)
+    # A count sitting exactly on a percentage threshold must pass: the
+    # float division 7 / 100 * 100 is 7.000000000000001, so the official
+    # helper compares in Decimal.
+    pct7 = parse_threshold(
+        _case("x", params={"threshold": "7", "thresholdUnit": "PERCENTAGE"})
+    )
+    assert row_within(7, 100, pct7)
+    assert not row_within(8, 100, pct7)
     t5 = parse_threshold(_case("x", params={"threshold": "5"}))
     assert widen_bounds(10.0, 20.0, t5) == (5.0, 25.0)
     pct10 = parse_threshold(_case("x", params={"threshold": "10", "thresholdUnit": "PERCENTAGE"}))
@@ -1229,6 +1237,39 @@ def test_inserted_count_between() -> None:
     )
     assert "DATEADD(YEAR, -1, CURRENT_TIMESTAMP())" in execute.seen[0]
 
+    # A DATE column counts against a date cutoff (official
+    # dispatch_to_date_or_datetime -> DateAddFn), not a timestamp one:
+    # a DATE value reads as midnight, so the timestamp cutoff would
+    # drop the cutoff day's rows.
+    _, execute = _run(
+        "tableRowInsertedCountToBeBetween",
+        {"COUNT(*)": 5},
+        column=None,
+        params={
+            "columnName": "id",
+            "rangeType": "DAY",
+            "rangeInterval": "1",
+            "min": "1",
+        },
+        table=_table(columns=(TableColumnInfo(name="id", data_type="DATE"),)),
+    )
+    assert "CAST(CURRENT_DATE - INTERVAL '1 DAY' AS DATE)" in execute.seen[0]
+
+    _, execute = _run(
+        "tableRowInsertedCountToBeBetween",
+        {"COUNT(*)": 5},
+        column=None,
+        params={
+            "columnName": "id",
+            "rangeType": "DAY",
+            "rangeInterval": "1",
+            "min": "1",
+        },
+        dialect="mssql",
+        table=_table(columns=(TableColumnInfo(name="id", data_type="date"),)),
+    )
+    assert "CAST(DATEADD(DAY, -1, GETDATE()) AS DATE)" in execute.seen[0]
+
     with pytest.raises(WorkflowError, match="unsupported rangeType"):
         _run(
             "tableRowInsertedCountToBeBetween",
@@ -1352,6 +1393,14 @@ def test_rule_library_template_and_safety() -> None:
         _rule_case(
             "ColumnRuleLibrarySqlExpressionValidator",
             params={},
+            definition_sql_expression=None,
+        )
+    # A sqlExpression carried only by the test-case parameters is not a
+    # template: the official validator reads the definition only.
+    with pytest.raises(WorkflowError, match="no sqlExpression"):
+        _rule_case(
+            "TableRuleLibrarySqlExpressionValidator",
+            params={"sqlExpression": "SELECT 1"},
             definition_sql_expression=None,
         )
     with pytest.raises(WorkflowError, match="unsafe sqlExpression"):
