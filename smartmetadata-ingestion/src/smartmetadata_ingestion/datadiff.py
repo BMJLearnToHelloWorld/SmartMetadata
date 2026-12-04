@@ -87,9 +87,8 @@ SQL_SERVER_SERVICE_TYPES = frozenset({"mssql", "azuresql"})
 SQL_SERVER_SAMPLING_KEY_TYPES = frozenset({"TINYINT", "SMALLINT", "INT", "BIGINT"})
 
 # Per-dialect CAST target for the sample-where key rendering (ruling §4.2):
-# MySQL has no VARCHAR cast target, Spark SQL uses STRING.
+# Spark SQL uses STRING.
 _SAMPLE_CAST_TARGET: dict[str, str] = {
-    "mysql": "CHAR",
     "databricks": "STRING",
     "unitycatalog": "STRING",
 }
@@ -291,8 +290,8 @@ class DataDiffBinding:
     # ("database" everywhere except Databricks / Unity Catalog, where the
     # builder calls it "catalog").
     database_kwarg: Literal["database", "catalog"] = "database"
-    # DB-API parameter marker the chunked row SQL uses: postgres / mysql /
-    # snowflake drivers take ``%s`` (format); mssql / databricks /
+    # DB-API parameter marker the chunked row SQL uses: snowflake
+    # drivers take ``%s`` (format); mssql / databricks /
     # unitycatalog / trino / azuresql / clickzetta take ``?`` (qmark).
     # Every binding sets this explicitly; the default exists only so the
     # field can sit after ``database_kwarg``.
@@ -1120,17 +1119,14 @@ def build_sample_where_clause(
         return f"SUBSTRING({hex_digest}, 1, 8) < '{hex_nonce}'"
     cast_target = _SAMPLE_CAST_TARGET.get(source_type, "VARCHAR")
     casts = [f"CAST({quote(column)} AS {cast_target})" for column in key_columns]
-    if source_type == "mysql":
-        concat = f"CONCAT({', '.join([*casts, salt_literal])})"
-    else:
-        concat = " || ".join([*casts, salt_literal])
+    concat = " || ".join([*casts, salt_literal])
     if source_type == "trino":
         # §4.4.1: md5 takes varbinary only, and SUBSTRING on varbinary
         # returns varbinary — wrap the digest in to_hex first.
         return f"substr(to_hex(md5(CAST({concat} AS VARBINARY))), 1, 8) < '{hex_nonce}'"
     if source_type in ("databricks", "unitycatalog"):
         return f"substring(md5({concat}), 1, 8) < '{hex_nonce}'"
-    if source_type in ("mysql", "snowflake"):
+    if source_type == "snowflake":
         return f"SUBSTR(MD5({concat}), 1, 8) < '{hex_nonce}'"
     return f"SUBSTRING(MD5({concat}) FROM 1 FOR 8) < '{hex_nonce}'"
 

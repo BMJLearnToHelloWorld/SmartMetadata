@@ -1,7 +1,6 @@
 # Capability ledger — after backend #49–#58 + connector P0s, UI parity batches, main #147, and gap batch P0–P3
 
-Factual inventory of Apache-facing capabilities vs product status on
-Factual inventory of Apache-facing capabilities vs product status on branch `fix/gap-batch-p0-p3` tip **`2d3ff606db2990f5fa8246ed9124c464b802a3a0`** (gap batch P0–P3; PR pending Bai confirmation).
+Factual inventory of Apache-facing capabilities vs product status on branch `fix/gap-batch-p0-p3`, code tip **`2d3ff606db2990f5fa8246ed9124c464b802a3a0`** (gap batch P0–P3; PR pending Bai confirmation).
 
 Rewritten 2026-11-06 (M-Next C6) against that tip: baseline head moved from
 #72 / `ca7174ff8c95` (≈70 PRs behind); the four conflict rows below were
@@ -215,4 +214,4 @@ Sampler **Partial** means **metadata-only**: the sampler yields schema and stati
 - (header sync 2026-11-06, Wave 0) Ledger header → #147 / `2c1b46261ccd`; Wave 0 landed: T1 Data Diff #145, T2 lean-forms database tier + SSO iSmart #146, T3 upstream P0+P1 ports incl. S4 whole #147 (body rows already updated by those tracks).
 - (in progress 2026-11-01) t228u/t229u A–D: Kafka Sampler; PG/MySQL/Snowflake full chain; Redshift SystemProfile; Agents/PIPELINE_TYPES — ledger rows updated BehaviorMatched (unit); tip/PR pending merge
 
-- (gap batch P0–P3, 2026-12-04) DQ 7 validators ported + KNOWN_NEXT_BATCH/KNOWN_RULE_LIBRARY removed; MSSQL synonyms; Snowflake semantic views/lineage/metrics; data_diff cut to pin's 7 specs (mysql/postgres unbound, modules deleted); postgres/mysql rows corrected; header → batch branch @ `2d3ff606`.
+- (gap batch P0–P3, 2026-12-04) DQ 7 validators ported + KNOWN_NEXT_BATCH/KNOWN_RULE_LIBRARY removed; MSSQL synonyms; Snowflake semantic views/lineage/metrics; data_diff cut to pin's 7 specs (mysql/postgres unbound, modules deleted); postgres/mysql rows corrected; header → batch branch code tip `2d3ff606`.
