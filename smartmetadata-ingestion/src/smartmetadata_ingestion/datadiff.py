@@ -11,10 +11,12 @@
 Maps a ``source.type`` to the connector's table-parameter builder, key-set
 differ, live connect factory and live key fetcher. A type with no entry here
 has no data-diff implementation and the workflow rejects it explicitly
-instead of silently running a metadata pass. Nine types are bound
-(databricks / mssql / mysql / postgres / snowflake / unitycatalog +
-trino / azuresql / clickzetta, P2-5); redshift is still unbound by design —
-it gets its own connector item, it never reuses the postgres binding.
+instead of silently running a metadata pass. Seven types are bound
+(databricks / mssql / snowflake / unitycatalog + trino / azuresql /
+clickzetta, P2-5) — the pin's data_diff service specs, exactly;
+mysql/postgres have no data_diff spec upstream, so they are unbound and
+fail closed. Redshift is still unbound by design — it gets its own
+connector item, it never reuses the postgres binding.
 
 Clean-room: no collate-data-diff dependency. The official engine
 (``data_diff.diff_tables``) compares full row values; this module compares
@@ -49,10 +51,6 @@ from smartmetadata_ingestion.connectors import (
     databricks_data_diff,
     mssql_common,
     mssql_data_diff,
-    mysql_common,
-    mysql_data_diff,
-    postgres_common,
-    postgres_data_diff,
     snowflake_common,
     snowflake_data_diff,
     trino_common,
@@ -63,7 +61,6 @@ from smartmetadata_ingestion.connectors.profile_sql import (
     quote_ansi,
     quote_clickzetta,
     quote_mssql,
-    quote_mysql,
 )
 from smartmetadata_ingestion.data_quality.sampling import (
     StaticSampleConfig,
@@ -319,22 +316,6 @@ DATA_DIFF_BINDINGS: dict[str, DataDiffBinding] = {
         quote_mssql,
         "three",
         paramstyle="qmark",
-    ),
-    "mysql": DataDiffBinding(
-        mysql_data_diff.MysqlTableParameter,
-        mysql_data_diff.MysqlDataDiff,
-        mysql_common.mysql_connect,
-        quote_mysql,
-        "two",
-        paramstyle="format",
-    ),
-    "postgres": DataDiffBinding(
-        postgres_data_diff.PostgresTableParameter,
-        postgres_data_diff.PostgresDataDiff,
-        postgres_common.postgres_connect,
-        quote_ansi,
-        "three",
-        paramstyle="format",
     ),
     "snowflake": DataDiffBinding(
         snowflake_data_diff.SnowflakeTableParameter,
