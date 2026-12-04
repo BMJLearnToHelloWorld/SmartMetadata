@@ -13,6 +13,9 @@ from typing import Any
 import pytest
 
 from smartmetadata_ingestion.data_quality.builder import ValidatorBuilder
+from smartmetadata_ingestion.data_quality.location_shapes import (
+    LOCATION_SHAPES_ENV_VAR,
+)
 from smartmetadata_ingestion.data_quality.models import (
     PulledTestCase,
     TableColumnInfo,
@@ -927,7 +930,12 @@ def test_expected_location_counts_valid_invalid_unknown() -> None:
     assert record.test_case_status == "Failed"
 
 
-def test_expected_location_fails_closed_without_shapes_or_fetch() -> None:
+def test_expected_location_fails_closed_without_shapes_or_fetch(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Any
+) -> None:
+    # Pin the dataset path to a missing file: the fail-closed behaviour
+    # must not depend on whether the image's dataset happens to exist.
+    monkeypatch.setenv(LOCATION_SHAPES_ENV_VAR, str(tmp_path / "missing.json"))
     with pytest.raises(WorkflowError, match="reference shapes"):
         _location_case([("Paris", 2, 48)], shapes=None)
     with pytest.raises(WorkflowError, match="row-fetch callback"):
@@ -946,6 +954,25 @@ def test_expected_location_fails_closed_without_shapes_or_fetch() -> None:
         _location_case([("Paris", 2, 48)], params={"locationReferenceType": "STATE"})
     with pytest.raises(WorkflowError, match="unreadable coordinate"):
         _location_case([("Paris", "not-a-number", 48)])
+
+
+def test_expected_location_loads_packaged_dataset_when_not_injected(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Any
+) -> None:
+    # The validator falls back to the reference dataset file when no
+    # shapes are injected (the image build provisions it; the path is
+    # overridable for local runs).
+    dataset = tmp_path / "cities.json"
+    dataset.write_text(
+        '{"type": "FeatureCollection", "features": [{"type": "Feature", '
+        '"properties": {"libgeo": "Paris", "codgeo": "75056"}, '
+        '"geometry": {"type": "Polygon", "coordinates": '
+        '[[[1, 47], [3, 47], [3, 49], [1, 49], [1, 47]]]}}]}',
+        encoding="utf-8",
+    )
+    monkeypatch.setenv(LOCATION_SHAPES_ENV_VAR, str(dataset))
+    record, _ = _location_case([("Paris", 2, 48)], shapes=None)
+    assert record.test_case_status == "Success"
 
 
 def test_column_name_to_exist_and_match_set() -> None:

@@ -45,6 +45,14 @@ from smartmetadata_ingestion.connectors.profile_sql import (
     is_string_type,
 )
 from smartmetadata_ingestion.data_quality import sql as dq_sql
+from smartmetadata_ingestion.data_quality.location_shapes import (
+    LOCATION_SHAPES_ENV_VAR,
+    LocationRing,
+    LocationShape,
+    LocationShapes,
+    default_location_shapes,
+    resolve_location_shapes_path,
+)
 from smartmetadata_ingestion.data_quality.models import (
     PulledTestCase,
     TableContext,
@@ -54,14 +62,6 @@ from smartmetadata_ingestion.records import TestCaseResultRecord
 
 ExecuteFn = Callable[[str], Any]
 FetchAllFn = Callable[[str], list[tuple[Any, ...]]]
-
-# A reference shape for the expected-location validator: rings of
-# (longitude, latitude) points; the first ring is the outer boundary and
-# any later rings are holes. Keyed by reference type ("CITY" or
-# "POSTAL_CODE") and then by the casefolded reference value.
-LocationRing = tuple[tuple[float, float], ...]
-LocationShape = tuple[LocationRing, ...]
-LocationShapes = dict[str, dict[str, tuple[LocationShape, ...]]]
 
 # Dialects whose tables carry no database segment in a rule-library
 # template's table path (official
@@ -1009,10 +1009,11 @@ class ColumnValuesToBeAtExpectedLocationValidator(Validator):
     ``dimensionFailurePolicy``) are not produced: the product's result
     record has no dimensional face.
 
-    The reference shapes are injected through the builder (the official
-    reference data is a 51 MB GeoJSON of French communes and is not
-    bundled with this package); without them the case fails closed
-    instead of reporting every row unknown.
+    The reference shapes are injected through the builder, or loaded from
+    the reference dataset packaged into the ingestion image at build time
+    (the official 51 MB GeoJSON of French communes;
+    ``SM_LOCATION_SHAPES_PATH`` overrides the path); without them the case
+    fails closed instead of reporting every row unknown.
     """
 
     definition_name = "columnValuesToBeAtExpectedLocation"
@@ -1088,13 +1089,20 @@ class ColumnValuesToBeAtExpectedLocationValidator(Validator):
         return name
 
     def _shapes_for(self, ref_type: str) -> dict[str, tuple[LocationShape, ...]]:
-        if self._location_shapes is None:
+        shapes = self._location_shapes
+        if shapes is None:
+            # No shapes were injected: fall back to the reference dataset
+            # packaged into the image (SM_LOCATION_SHAPES_PATH overrides
+            # the path). Absent entirely, the case fails closed.
+            shapes = default_location_shapes()
+        if shapes is None:
             raise WorkflowError(
                 f"test case {self.test_case.fully_qualified_name!r} needs the "
                 "location reference shapes, but no reference dataset is "
-                "configured (the official dataset is not bundled with this package)"
+                f"available at {resolve_location_shapes_path()!r} "
+                f"(override with {LOCATION_SHAPES_ENV_VAR})"
             )
-        return self._location_shapes.get(ref_type, {})
+        return shapes.get(ref_type, {})
 
     def _parse_coordinate(self, raw: Any) -> float | None:
         if raw is None:
